@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+/*
+  Ivoro colours, from Danish-Personal-Brand-Playbook (Step 4, Visual identity).
+  Dark is the default. Light is for long reading.
+  Set <html data-theme="light"> to switch.
+
+  Rules:
+  - Gold marks only the most important thing. Never a background, never body text.
+  - Gold (#E8C468) only on dark. On light, use deep gold (#8A6D3B).
+  - At most one soft glow per screen, never on the logo or text.
+*/
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+/* Dark (default) */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #0a0a0a;
+  --surface: #161412;
+  --raised: #1d1a17; /* inputs and rows sitting on a surface */
+  --foreground: #f0f3f2; /* headings, key text */
+  --body: #c9c3b8; /* body text */
+  --muted: #a39c8e;
+  --border: #2a2621;
+  --accent: #e8c468; /* gold */
+  --accent-foreground: #0a0a0a;
+  --glow: #26200f;
+  /* Status, kept warm so they sit with the gold. */
+  --danger: #e8907a;
+  --success: #9bc2a4;
+}
+
+/* Light (long reading). The playbook gives only background, text and deep gold
+   for light, so surface, muted and border are mixed from those two base colours. */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #f5f1e8;
+  --surface: color-mix(in srgb, #0a0a0a 3%, #f5f1e8);
+  --raised: color-mix(in srgb, #0a0a0a 5.5%, #f5f1e8);
+  --foreground: #0a0a0a;
+  --body: #161412;
+  --muted: color-mix(in srgb, #0a0a0a 60%, #f5f1e8);
+  --border: color-mix(in srgb, #0a0a0a 12%, #f5f1e8);
+  --accent: #8a6d3b; /* deep gold: buttons, icons, large text only (4.3:1) */
+  --accent-foreground: #f5f1e8;
+  --glow: color-mix(in srgb, #8a6d3b 12%, #f5f1e8);
+  --danger: #a4442f;
+  --success: #3f7a52;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-foreground: var(--foreground);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-glow: var(--glow);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+
+  --font-sans: var(--font-manrope);
+
+  --animate-toast-in: toast-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(-12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  /* Scroll stays, scrollbars go: no bars on wide boards and no layout jump when a page grows. */
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  html {
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-body);
+    overflow-x: clip;
+    font-feature-settings: "ss01", "cv11";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-foreground);
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    color: var(--color-foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  input[type="date"],
+  input[type="datetime-local"] {
+    min-height: 2.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
+
+@utility fade-x {
+  /* Soft edges on a sideways scroller, so hidden content reads as "more this way". */
+  mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+}
+
