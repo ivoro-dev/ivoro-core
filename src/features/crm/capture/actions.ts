@@ -4,7 +4,7 @@ import { COUNTRIES } from "../constants";
 import { crmDb } from "../db";
 import { cleanProfileText } from "./clean";
 import { extractContacts, linkedinSlug, websiteInText } from "./extract";
-import { AiError, parseProspectWithGemini } from "./gemini";
+import { AiError, parseProspect } from "./ai";
 
 /** Field values for the lead form, as strings (what the form shows). */
 export type CaptureDraft = Partial<
@@ -28,7 +28,9 @@ export type CaptureState = {
   /** Bumps on every parse so the review form remounts with the new values. */
   run?: number;
   usedAi?: boolean;
-  /** Set when Gemini failed. The draft still holds links and email from the paste. */
+  /** Which AI filled the draft, e.g. "Gemini (gemini-3.1-flash-lite)" or "Groq (openai/gpt-oss-120b)". */
+  aiProvider?: string;
+  /** Set when every AI failed. The draft still holds links and email from the paste. */
   aiError?: { title: string; message: string; retryable: boolean; retryAt?: number };
   error?: string;
   duplicates?: Array<{ id: string; name: string; business_name: string | null }>;
@@ -78,17 +80,20 @@ export async function parseCapture(prev: CaptureState, fd: FormData): Promise<Ca
   if (!found.linkedin && found.instagram) draft.source = "instagram";
 
   let usedAi = false;
+  let aiProvider: string | undefined;
   let aiError: CaptureState["aiError"];
 
   if (mode === "ai") {
     try {
-      const ai = await parseProspectWithGemini({
+      const result = await parseProspect({
         profile,
         contact,
         extra,
         industries: industries.map((i) => i.label),
       });
+      const ai = result.prospect;
       usedAi = true;
+      aiProvider = result.provider;
       draft.name = ai.name ?? undefined;
       draft.business_name = ai.business_name ?? undefined;
       // Exact values from plain code win. AI values are only used if they appear in the paste.
@@ -137,5 +142,5 @@ export async function parseCapture(prev: CaptureState, fd: FormData): Promise<Ca
     for (const d of data ?? []) if (!duplicates.some((x) => x.id === d.id)) duplicates.push(d);
   }
 
-  return { run, draft, usedAi, aiError, duplicates };
+  return { run, draft, usedAi, aiProvider, aiError, duplicates };
 }

@@ -6,10 +6,21 @@ export const env = {
   timezone: process.env.APP_TIMEZONE ?? "Asia/Karachi",
 };
 
-/** Gemini (Google AI Studio) settings for the prospect parser. Read at call time so a new key needs no rebuild. */
-export function geminiConfig() {
+/**
+ * AI settings for the prospect parser. Read at call time so a new key needs no rebuild.
+ * GEMINI_MODELS is a comma list tried in order; GEMINI_MODEL (one id) still works and goes first.
+ */
+export function aiConfig() {
+  const list = (process.env.GEMINI_MODELS || "gemini-3.1-flash-lite,gemini-3.5-flash-lite")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const single = process.env.GEMINI_MODEL?.trim();
+  const geminiModels = single ? [single, ...list.filter((m) => m !== single)] : list;
   return {
-    apiKey: process.env.GEMINI_API_KEY ?? "",
-    model: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
+    geminiKey: process.env.GEMINI_API_KEY ?? "",
+    geminiModels,
+    groqKey: process.env.GROQ_API_KEY ?? "",
+    groqModel: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
   };
 }

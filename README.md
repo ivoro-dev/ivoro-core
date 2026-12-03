@@ -37,8 +37,8 @@ Spec v1 (29 Nov 2026). Leads, Activities (every touch), Deals (only after a call
 
 ### Outreach: Capture, Copy card, Apply update
 
-Spec: `docs/OUTREACH-PIPELINE.md`. `/crm/capture` turns a pasted LinkedIn profile into a lead (Gemini free tier,
-needs `GEMINI_API_KEY`; "Fill by hand" works without it). The lead page has **Copy card** for the outreach
+Spec: `docs/OUTREACH-PIPELINE.md`. `/crm/capture` turns a pasted LinkedIn profile into a lead (Gemini free tier with Groq as backup,
+needs `GEMINI_API_KEY` and ideally `GROQ_API_KEY`; "Fill by hand" works without it). The lead page has **Copy card** for the outreach
 chat and an **Apply update** box for the chat's `CORE-UPDATE` block; `/crm/update` applies a block to any lead.
 
 ### Website form → `POST /api/public/leads`

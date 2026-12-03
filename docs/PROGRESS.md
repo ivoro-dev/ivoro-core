@@ -8,14 +8,14 @@ Read this first. Update it at the end of any session that changes the project (a
 Internal app behind ivoro.dev, hosted at core.ivoro.dev. One admin logs in and runs:
 
 - **CRM**: tracks every lead from first contact to paid client. **Built.**
-- **Outreach pipeline**: Capture (paste a profile, Gemini fills the lead), Copy card (for the outreach chat),
+- **Outreach pipeline**: Capture (paste a profile, AI fills the lead: Gemini, Groq as backup), Copy card (for the outreach chat),
   Apply update (reads the chat's CORE-UPDATE block). **Built 30 Nov 2026, live-tested by 2 Dec 2026.**
   Spec: `docs/OUTREACH-PIPELINE.md`.
 - **Content**: blog posts and reels that ivoro.dev pulls. **Not started** (types and tables only).
 
 Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 
-## Current state (2 Dec 2026)
+## Current state (3 Dec 2026)
 
 | Area | Status |
 | --- | --- |
@@ -23,7 +23,7 @@ Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 | Supabase connection + schema | Done, both migrations applied to the live project |
 | CRM (spec v1) | Done and tested end to end |
 | Website lead endpoint `POST /api/public/leads` | Done and tested; ivoro.dev form not yet wired to it |
-| Capture `/crm/capture` (Gemini parser + regex) | Done, live-tested with a real key. The only way in (**New lead** button) |
+| Capture `/crm/capture` (AI parser + regex) | Done, live-tested with a real Gemini key. The only way in (**New lead** button). AI fallback chain (3 Dec) mock-tested only: Groq not yet run with a real key |
 | Copy card + Apply update `/crm/update` | Done, live-tested against Supabase |
 | Stages | Fixed (not editable in Settings). Every new lead starts at New, follow-up today |
 | Overview page `/` | Placeholder |
@@ -56,7 +56,9 @@ Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
 `SUPABASE_PUBLISHABLE_KEY` (unused), `SUPABASE_DB_URL` (session pooler, full DB access: used only to apply
 migrations), `GEMINI_API_KEY` (Capture). Optional: `APP_TIMEZONE`, `SUPABASE_PROJECT_ID`, `LEAD_FORM_ORIGINS`,
-`MAIN_SITE_URL`, `GEMINI_MODEL` (default `gemini-3.1-flash-lite`).
+`MAIN_SITE_URL`, `GEMINI_MODELS` (comma list tried in order, default `gemini-3.1-flash-lite,gemini-3.5-flash-lite`;
+the old `GEMINI_MODEL` still works and goes first), `GROQ_API_KEY` (backup AI for Capture), `GROQ_MODEL`
+(default `openai/gpt-oss-120b`).
 
 ## Applying migrations
 
@@ -101,14 +103,15 @@ Key files: `supabase/migrations/20261129000000_init.sql`, `20261202000000_fixed_
 Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 
 - Conversations are NOT handled in Core. A separate Claude Project ("outreach chat", one chat per prospect)
-  writes messages and decides stage/follow-up. Core stores data. Free AI only (Gemini free tier), and only
-  public profile text is sent to it.
+  writes messages and decides stage/follow-up. Core stores data. Free AI only (Gemini free tier, Groq free tier as
+  backup), and only public profile text is sent to it.
 - `/crm/capture` (the nav's single **New lead** button): paste profile + contact info (+ optional post). `capture/clean.ts` strips LinkedIn noise,
   `capture/extract.ts` pulls emails/links by regex (they win over AI; AI emails/websites not in the paste are
-  dropped), `capture/gemini.ts` calls the Gemini REST API with a JSON response schema. Returns a draft that
+  dropped), `capture/ai.ts` runs the fallback chain (`gemini.ts`, `groq.ts`, shared prompt in `ai-shared.ts`) with a
+  JSON response schema. Returns a draft that
   prefills `LeadForm` (new `initial` prop); nothing is saved until "Save lead". A skeleton replaces the paste box
   while parsing, then the filled form takes its place ("Back to paste" returns). Warns on duplicate LinkedIn
-  URL or email. "Fill by hand" links to `/crm/leads/new`. Every Gemini failure falls back with a clear message.
+  URL or email. "Fill by hand" links to `/crm/leads/new`. If every AI fails, a toast explains each step in plain words.
 - Lead page: **Copy card** (`card.ts`, plain text with the `lead: <uuid>` line, current stage labels and
   activity types) and an **Apply update** box that only accepts blocks for that lead.
 - `/crm/update`: Apply update for any lead (found from `lead:`, id or LinkedIn URL).
@@ -119,6 +122,8 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 
 ## Next up
 
+- Run one real Capture with Gemini removed or broken (e.g. a wrong `GEMINI_MODELS` id) to confirm Groq works
+  live, including its strict JSON schema on gpt-oss-120b.
 - Click through the new Capture flow once (skeleton, Back to paste, Fill by hand) and the read-only Stages card.
 - Write `docs/HANDOFF-OUTREACH-PROJECT.md`: it is referenced here and in CLAUDE.md but missing from `docs/`.
 - Set up the outreach Claude Project with `docs/HANDOFF-OUTREACH-PROJECT.md`.
@@ -130,6 +135,23 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - `git init` and a first commit.
 
 ## Log
+
+### 3 Dec 2026 (AI fallback chain)
+
+- Problem: Capture kept showing "Gemini is busy right now". That is Google's 503 (model overloaded), not our
+  quota. Researched free limits: Flash-Lite about 15 requests/min and 500/day per model per project (developer
+  readings of AI Studio, Oct 2026; Google no longer publishes them). Groq free on gpt-oss-120b: about 30/min,
+  1,000/day, but 8K tokens/min (one or two parses a minute).
+- Added a fallback chain in `capture/ai.ts`: each model in `GEMINI_MODELS` (3.1 Flash-Lite, then 3.5 Flash-Lite;
+  a 503 is retried twice on the same model after 2 s and 6 s), then Groq. A model that hits its daily limit is
+  skipped until midnight Pacific (in memory). A rejected key skips the rest of that provider. Gemini retries stop
+  after 60 s so Groq still gets a turn. If everything fails, one toast lists what happened at each step.
+- Split the old `gemini.ts`: shared prompt, error type and JSON cleanup in `ai-shared.ts`; `groq.ts` uses strict
+  `json_schema` and falls back to `json_object` if the model doesn't support it. Gemini/Groq timeouts are 30 s.
+- The review screen now says which AI filled it ("Filled by Groq (openai/gpt-oss-120b)").
+- Checks: `tsc` clean on the capture and env files; 11 mocked chain tests passed (retries, model switch, daily
+  skip, bad key, Groq JSON fallback, combined error, no keys, `GEMINI_MODEL` override). Not run against the live
+  APIs. Full-project `tsc`/`eslint` not run (no `node_modules` in the cloud workspace).
 
 ### 2 Dec 2026 (UI pass)
 - Rebranded the UI around the Ivoro identity: wordmark + "Core" in a sticky sidebar (top bar with sideways nav on

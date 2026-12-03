@@ -9,7 +9,7 @@ import { parseCapture, type CaptureState } from "../capture/actions";
 import type { OptionsByList } from "../types";
 import { LeadForm } from "./lead-form";
 
-/** Placeholder shaped like the lead form, shown while Gemini reads the profile. */
+/** Placeholder shaped like the lead form, shown while the AI reads the profile. */
 function ReviewSkeleton() {
   return (
     <Card title="2. Check and save">
@@ -57,7 +57,7 @@ function useSecondsLeft(retryAt?: number) {
 /**
  * New lead, step 1: paste a profile and parse it with AI, or go to the manual form.
  * While parsing, a skeleton replaces the paste box; then the filled form shows in its place.
- * If Gemini fails, the paste box stays and a toast explains why, with Retry (only when retrying can work)
+ * If every AI fails, the paste box stays and a toast explains why, with Retry (only when retrying can work)
  * and Continue without AI (links and email from the paste, the rest by hand).
  */
 export function CaptureFlow({ options, defaultFollowUp }: { options: OptionsByList; defaultFollowUp: string }) {
@@ -108,7 +108,7 @@ export function CaptureFlow({ options, defaultFollowUp }: { options: OptionsByLi
             </div>
           )}
           <p className="text-sm text-muted">
-            {state.usedAi ? "Filled by Gemini. Check it before saving." : "Links and email filled from the paste. Fill the rest."}{" "}
+            {state.usedAi ? `Filled by ${state.aiProvider ?? "AI"}. Check it before saving.` : "Links and email filled from the paste. Fill the rest."}{" "}
             After saving, use Copy card on the lead page and paste it into the outreach chat.
           </p>
         </div>
