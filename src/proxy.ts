@@ -22,7 +22,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except public API, Next internals, icons and public assets.
-    "/((?!api/public|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|manifest.webmanifest|brand/|android-chrome).*)",
+    // Everything except public API, portal API (guarded in features/portal/guard.ts),
+    // Next internals, icons and public assets.
+    "/((?!api/public|api/portal/|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|manifest.webmanifest|brand/|android-chrome).*)",
   ],
 };

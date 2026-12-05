@@ -16,6 +16,13 @@ export type ActivityType =
   | "note";
 export type DealStatus = "open" | "won" | "lost";
 export type ContentStatus = "draft" | "published";
+export type PortalEventType =
+  | "login"
+  | "login_failed"
+  | "passcode_changed"
+  | "approval_decided"
+  | "file_uploaded"
+  | "need_sent";
 
 type CrmOptionRow = {
   id: string;
@@ -111,12 +118,63 @@ type ReelRow = Timestamps & {
   published_at: string | null;
 };
 
+type ClientRow = Timestamps & {
+  id: string;
+  lead_id: string | null;
+  name: string;
+  company: string | null;
+  archived_at: string | null;
+};
+
+type PortalUserRow = Timestamps & {
+  id: string;
+  client_id: string;
+  /** Trimmed and lowercase (enforced by the database). */
+  username: string;
+  passcode_hash: string;
+  display_name: string;
+  email: string | null;
+  must_change_passcode: boolean;
+  failed_attempts: number;
+  locked_until: string | null;
+  last_login_at: string | null;
+  disabled_at: string | null;
+};
+
+type PortalSessionRow = {
+  id: string;
+  portal_user_id: string;
+  token_hash: string;
+  expires_at: string;
+  revoked_at: string | null;
+  last_seen_at: string | null;
+  created_at: string;
+};
+
+type PortalEventRow = {
+  id: string;
+  portal_user_id: string | null;
+  client_id: string | null;
+  type: PortalEventType;
+  meta: Record<string, unknown>;
+  created_at: string;
+};
+
 // Insert: required columns stay required, columns with defaults or nullable become optional.
-type Table<Row, Required extends keyof Row> = {
+type Table<Row, Required extends keyof Row, Relationships extends unknown[] = []> = {
   Row: Row;
   Insert: Pick<Row, Required> & Partial<Omit<Row, Required>>;
   Update: Partial<Row>;
-  Relationships: [];
+  Relationships: Relationships;
+};
+
+// A many-to-one foreign key, so embedded selects are typed.
+type BelongsTo<Name extends string, Column extends string, Target extends string> = {
+  foreignKeyName: Name;
+  columns: [Column];
+  isOneToOne: false;
+  referencedRelation: Target;
+  referencedColumns: ["id"];
 };
 
 export type Database = {
@@ -129,6 +187,18 @@ export type Database = {
       form_submissions: Table<FormSubmissionRow, "consent" | "payload">;
       blog_posts: Table<BlogPostRow, "slug" | "title">;
       reels: Table<ReelRow, "slug" | "title" | "video_url">;
+      clients: Table<ClientRow, "name">;
+      portal_users: Table<
+        PortalUserRow,
+        "client_id" | "username" | "passcode_hash" | "display_name",
+        [BelongsTo<"portal_users_client_id_fkey", "client_id", "clients">]
+      >;
+      portal_sessions: Table<
+        PortalSessionRow,
+        "portal_user_id" | "token_hash" | "expires_at",
+        [BelongsTo<"portal_sessions_portal_user_id_fkey", "portal_user_id", "portal_users">]
+      >;
+      portal_events: Table<PortalEventRow, "type">;
     };
     Views: {
       lead_overview: { Row: LeadOverviewRow; Relationships: [] };
@@ -140,6 +210,7 @@ export type Database = {
       activity_type: ActivityType;
       deal_status: DealStatus;
       content_status: ContentStatus;
+      portal_event_type: PortalEventType;
     };
     CompositeTypes: { [_ in never]: never };
   };

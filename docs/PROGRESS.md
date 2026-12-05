@@ -12,15 +12,19 @@ Internal app behind ivoro.dev, hosted at core.ivoro.dev. One admin logs in and r
   Apply update (reads the chat's CORE-UPDATE block). **Built 30 Nov 2026, live-tested by 2 Dec 2026.**
   Spec: `docs/OUTREACH-PIPELINE.md`.
 - **Content**: blog posts and reels that ivoro.dev pulls. **Not started** (types and tables only).
+- **Client portal control**: Clients area plus `/api/portal/*` for the separate portal app (`../client_portal`).
+  **Planned 4 Dec 2026; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
 
 Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 
-## Current state (3 Dec 2026)
+## Current state (5 Dec 2026)
 
 | Area | Status |
 | --- | --- |
 | Next.js app, auth, layout, theme | Done |
-| Supabase connection + schema | Done, both migrations applied to the live project |
+| Supabase connection + schema | Done, all three migrations applied to the live project |
+| Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events` live and empty |
+| Client portal API | Auth routes done and checked live (login, logout, me, passcode); no admin way to create a login yet |
 | CRM (spec v1) | Done and tested end to end |
 | Website lead endpoint `POST /api/public/leads` | Done and tested; ivoro.dev form not yet wired to it |
 | Capture `/crm/capture` (AI parser + regex) | Done, live-tested with a real Gemini key. The only way in (**New lead** button). AI fallback chain (3 Dec) mock-tested only: Groq not yet run with a real key |
@@ -28,7 +32,7 @@ Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 | Stages | Fixed (not editable in Settings). Every new lead starts at New, follow-up today |
 | Overview page `/` | Placeholder |
 | Content (blog, reels, `GET /api/public/content`) | Placeholder |
-| Git | Not a git repo yet |
+| Git | Repo on `main` |
 
 ## Stack and conventions
 
@@ -59,6 +63,27 @@ migrations), `GEMINI_API_KEY` (Capture). Optional: `APP_TIMEZONE`, `SUPABASE_PRO
 `MAIN_SITE_URL`, `GEMINI_MODELS` (comma list tried in order, default `gemini-3.1-flash-lite,gemini-3.5-flash-lite`;
 the old `GEMINI_MODEL` still works and goes first), `GROQ_API_KEY` (backup AI for Capture), `GROQ_MODEL`
 (default `openai/gpt-oss-120b`).
+
+## Tests
+
+`npm test` runs `*.test.ts` with Node's own test runner (no extra packages). `tests/register.mjs` resolves `@/`
+and extensionless imports; `server-only` is satisfied by `--conditions=react-server`. Only the portal has tests.
+`fake-store.ts` is the in-memory database for them. `tests/portal-auth.live.mjs` checks the auth contract against a
+running dev server and the live database, then removes its rows (run command at the top of the file).
+
+## Client portal API
+
+`/api/portal/*` is outside the admin login (`src/proxy.ts`), so **every route there must start with the guard**:
+`requirePortalSession(request)` (returns the session or a 401 `Response`), or `checkPortalSecret(request)` for
+login. Scope every query to `session.client.id`. Errors use `portalError()`. Passcodes are scrypt hashes; only
+the SHA-256 of a session token is stored. A user of an archived client is treated as disabled.
+
+Auth (`login.ts`, `account.ts`, `lockout.ts`, `store.ts`; routes are thin and wrapped in `handle()`):
+5 wrong tries lock a username for 15 minutes, real or unknown (real: columns on `portal_users`, claimed before the
+passcode is checked; unknown: replayed from `portal_events`). Failed tries don't expire on their own. 20 login tries
+per IP per 15 minutes, counted from `portal_events`; the portal must send `x-portal-client-ip` on login.
+**Core must run as one instance:** the per-IP limit and the unknown-username count hold under bursts only because
+requests queue inside the process. On more instances, move both counts into the database first.
 
 ## Applying migrations
 
@@ -132,9 +157,59 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Add rate limiting to the public lead endpoint (only a honeypot today).
 - Overview page: counts for Today, pipeline by stage, open deal value.
 - Content: blog and reels CRUD, and `GET /api/public/content` for ivoro.dev.
-- `git init` and a first commit.
+- Client portal M1.5: Clients area in Core (create client and login, reset passcode, disable). Disable and reset
+  must revoke the user's sessions, and reset should clear `failed_attempts` and `locked_until`. Accept only plain
+  ASCII usernames (letters, digits, `.`, `-`, `_`), stored lowercase.
 
 ## Log
+
+### 5 Dec 2026 (client portal M1.4)
+
+- Added `POST /api/portal/auth/login`, `/auth/logout`, `/auth/passcode` and `GET /api/portal/me`, with lockout,
+  per-IP limit and events. No migration. Design and plan: `docs/superpowers/`.
+- Contract changed first (`PORTAL-API.md`): login sends `x-portal-client-ip`; `400 bad_request`, `500 server_error`;
+  `423 locked` also on passcode change, with `retryAt` inside `error`; unknown usernames lock like real ones.
+- A final review found two ways to tell a real username from an unknown one (`retryAt` format and timing) and an IP
+  limit that simultaneous requests got past. All three fixed, tests first.
+- Left as they are (minor): no index on the `meta->>` lookups (add with the next migration); unknown-username history
+  capped at 500 tries; the body is read before its size is checked; a right 5th try shows as locked for a moment.
+- Checks: `npm test` 41 passed; live script 34 checks passed against the dev server and live database, test rows
+  removed; `tsc` and `eslint` (src, tests) clean. `next build` not run.
+
+### 5 Dec 2026 (client portal M1.3)
+
+- Decision: for now one client has one project.
+- Added `src/features/portal/` (`auth.ts`, `guard.ts`, `errors.ts`) and typed the portal joins in
+  `database.types.ts`. `src/proxy.ts` now lets `/api/portal/` through to the guard.
+- Added `npm test` (Node test runner) with 15 tests: hash and verify, tokens, wrong or missing secret, unknown,
+  expired, revoked, disabled, archived client.
+- Checks: tests pass; the guard against the live database passed 6 checks (test rows removed); on the dev server
+  `/api/portal/me` gets past the proxy (404, no route yet) while `/api/other` and `/api/portalx` still get 401;
+  `tsc` and `eslint` clean. `next build` not run.
+
+### 5 Dec 2026 (client portal M1.2)
+
+- Migration `20261205000000_portal_clients.sql` (applied with the CLI): `clients`, `portal_users`,
+  `portal_sessions`, `portal_events` and the `portal_event_type` enum. Same access rules as the CRM.
+- Database rules: usernames must be stored trimmed and lowercase and are unique; session token hashes are unique;
+  a client with logins can't be deleted (archive it); deleting a login removes its sessions and keeps its events.
+- Not in the database, so Core must do it: revoking sessions on disable or passcode reset (M1.4, M1.5).
+- Hand-written types updated in `database.types.ts`.
+- Checks: 26 live checks passed (secret key reads, publishable key denied, constraints, defaults, deletes) and the
+  test rows were removed; RLS on with no policies (read-only query); `tsc` and `eslint` clean.
+
+### 5 Dec 2026 (client portal M1.1)
+
+- `PORTAL_API_SECRET` added to `.env.local` (same value as the portal) and `.env.example`. The portal is now its
+  own git repo and runs on 3001 next to Core on 3000. No Core code changed.
+
+### 4 Dec 2026 (client portal planned)
+
+- Planned the Client Portal as a separate app in `D:\ivoro\client_portal` (portal.ivoro.dev). Core owns the data
+  and exposes `/api/portal/*`; the portal holds no DB keys. 4 milestones in `../client_portal/docs/MILESTONES.md`;
+  [Core] tasks there (migrations, auth endpoints, Clients area) are Core work and get logged here.
+- Added a "Client portal" section to CLAUDE.md. `D:\ivoro\ivoro-platform.code-workspace` opens both apps.
+- No Core code changed.
 
 ### 3 Dec 2026 (AI fallback chain)
 
