@@ -13,18 +13,19 @@ Internal app behind ivoro.dev, hosted at core.ivoro.dev. One admin logs in and r
   Spec: `docs/OUTREACH-PIPELINE.md`.
 - **Content**: blog posts and reels that ivoro.dev pulls. **Not started** (types and tables only).
 - **Client portal control**: Clients area plus `/api/portal/*` for the separate portal app (`../client_portal`).
-  **Planned 4 Dec 2026; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
+  **Planned 4 Dec 2026; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
 
 Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 
-## Current state (5 Dec 2026)
+## Current state (6 Dec 2026)
 
 | Area | Status |
 | --- | --- |
 | Next.js app, auth, layout, theme | Done |
 | Supabase connection + schema | Done, all three migrations applied to the live project |
-| Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events` live and empty |
-| Client portal API | Auth routes done and checked live (login, logout, me, passcode); no admin way to create a login yet |
+| Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events` live |
+| Clients area `/clients` | Done and checked live: add client, create login, reset passcode, disable, turn back on |
+| Client portal API | Auth routes done and checked live (login, logout, me, passcode) |
 | CRM (spec v1) | Done and tested end to end |
 | Website lead endpoint `POST /api/public/leads` | Done and tested; ivoro.dev form not yet wired to it |
 | Capture `/crm/capture` (AI parser + regex) | Done, live-tested with a real Gemini key. The only way in (**New lead** button). AI fallback chain (3 Dec) mock-tested only: Groq not yet run with a real key |
@@ -67,7 +68,7 @@ the old `GEMINI_MODEL` still works and goes first), `GROQ_API_KEY` (backup AI fo
 ## Tests
 
 `npm test` runs `*.test.ts` with Node's own test runner (no extra packages). `tests/register.mjs` resolves `@/`
-and extensionless imports; `server-only` is satisfied by `--conditions=react-server`. Only the portal has tests.
+and extensionless imports; `server-only` is satisfied by `--conditions=react-server`. Only the portal and client logins have tests.
 `fake-store.ts` is the in-memory database for them. `tests/portal-auth.live.mjs` checks the auth contract against a
 running dev server and the live database, then removes its rows (run command at the top of the file).
 
@@ -84,6 +85,15 @@ passcode is checked; unknown: replayed from `portal_events`). Failed tries don't
 per IP per 15 minutes, counted from `portal_events`; the portal must send `x-portal-client-ip` on login.
 **Core must run as one instance:** the per-IP limit and the unknown-username count hold under bursts only because
 requests queue inside the process. On more instances, move both counts into the database first.
+
+## Clients area (admin)
+
+`src/features/clients/`: `logins.ts` (create, reset, disable, enable; tested with `fake-store.ts`), `store.ts`,
+`queries.ts`, `actions.ts`. **`logins.ts` and `store.ts` don't check the admin session**: every action calls
+`requireAuth()` first. One login per client (app rule, not a database one). Usernames: ASCII letters, digits,
+`.`, `-`, `_`, up to 64, stored lowercase. Passcodes are 16 generated characters, shown once and never stored.
+Reset and disable revoke all sessions; reset and enable clear the lockout. A client can't be edited, archived or
+deleted from the UI yet. These admin actions are not written to `portal_events`.
 
 ## Applying migrations
 
@@ -157,11 +167,22 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Add rate limiting to the public lead endpoint (only a honeypot today).
 - Overview page: counts for Today, pipeline by stage, open deal value.
 - Content: blog and reels CRUD, and `GET /api/public/content` for ivoro.dev.
-- Client portal M1.5: Clients area in Core (create client and login, reset passcode, disable). Disable and reset
-  must revoke the user's sessions, and reset should clear `failed_attempts` and `locked_until`. Accept only plain
-  ASCII usernames (letters, digits, `.`, `-`, `_`), stored lowercase.
+- Client portal M1.6 and M1.7 (in `../client_portal`): shell, Core client, login pages. Then the M1.8 check.
+- Clients area: no way to edit or archive a client yet (not in any milestone task).
 
 ## Log
+
+### 6 Dec 2026 (client portal M1.5)
+
+- Added the **Clients** area (`/clients`, `/clients/[id]`) and its nav item. No migration. Built without a design
+  doc (asked to just build it).
+- Added beyond the task text: "Turn login back on", and one login per client.
+- Typed the `clients` to `leads` relationship in `database.types.ts`. `CopyButton`'s fallback label is now generic.
+- Checks: `npm test` 57 passed; `tsc` and `eslint` (src, tests) clean. In the browser against the live database:
+  added a client, created a login, reset, disabled, turned back on. Through the portal API: new passcode logs in;
+  after reset the old session and passcode are refused; disabled gives `401 disabled`; turning back on does not
+  revive the old session. No sideways overflow at 390 px. Test rows removed.
+- Not checked: linking a CRM lead, the Copy button's clipboard, light mode. `next build` not run.
 
 ### 5 Dec 2026 (client portal M1.4)
 

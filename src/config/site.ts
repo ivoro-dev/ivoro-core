@@ -10,6 +10,7 @@ export const siteConfig = {
 export const dashboardNav = [
   { label: "Overview", href: "/" },
   { label: "CRM", href: "/crm" },
+  { label: "Clients", href: "/clients" },
   { label: "Blog", href: "/content/blog" },
   { label: "Reels", href: "/content/reels" },
   { label: "Settings", href: "/settings" },

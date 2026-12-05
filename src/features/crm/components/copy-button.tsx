@@ -41,7 +41,7 @@ export function CopyButton({
           readOnly
           rows={8}
           value={text}
-          aria-label="Card text, select and copy it"
+          aria-label="Text to copy, select and copy it"
           onFocus={(e) => e.currentTarget.select()}
           className="w-full max-w-80 rounded-[10px] border border-border bg-raised p-2 font-mono text-xs"
         />

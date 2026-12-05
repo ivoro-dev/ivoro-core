@@ -13,6 +13,7 @@ const icons: Record<string, React.ReactNode> = {
       <path d="M2.5 20c.8-3.4 3.3-5.5 6.5-5.5s5.7 2.1 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.6 3 5.2" />
     </>
   ),
+  "/clients": <path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16" />,
   "/content/blog": <path d="M5 4h10l4 4v12H5zM14 4v5h5M8.5 13h7M8.5 16.5h5" />,
   "/content/reels": (
     <>

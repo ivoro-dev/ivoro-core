@@ -187,7 +187,7 @@ export type Database = {
       form_submissions: Table<FormSubmissionRow, "consent" | "payload">;
       blog_posts: Table<BlogPostRow, "slug" | "title">;
       reels: Table<ReelRow, "slug" | "title" | "video_url">;
-      clients: Table<ClientRow, "name">;
+      clients: Table<ClientRow, "name", [BelongsTo<"clients_lead_id_fkey", "lead_id", "leads">]>;
       portal_users: Table<
         PortalUserRow,
         "client_id" | "username" | "passcode_hash" | "display_name",
