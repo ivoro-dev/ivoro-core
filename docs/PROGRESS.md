@@ -167,10 +167,20 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Add rate limiting to the public lead endpoint (only a honeypot today).
 - Overview page: counts for Today, pipeline by stage, open deal value.
 - Content: blog and reels CRUD, and `GET /api/public/content` for ivoro.dev.
-- Client portal M1.6 and M1.7 (in `../client_portal`): shell, Core client, login pages. Then the M1.8 check.
+- Client portal M1.8: the Milestone 1 check, both apps.
 - Clients area: no way to edit or archive a client yet (not in any milestone task).
 
 ## Log
+
+### 6 Dec 2026 (client portal M1.7, portal only)
+
+- The portal has login, forced passcode change and logout. No Core code changed. Checked in the browser against
+  this app with a temporary client (reset, disable, lockout), then removed it and its rows.
+
+### 6 Dec 2026 (client portal M1.6, portal only)
+
+- The portal now has the UI kit, env check and server-only Core client. No Core code changed. Details in the
+  portal's PROGRESS. Its dev page got `401 no_session` from the running Core.
 
 ### 6 Dec 2026 (client portal M1.5)
 
