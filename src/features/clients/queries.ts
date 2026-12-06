@@ -34,3 +34,27 @@ export async function getLeadChoices() {
   const db = await crmDb();
   return unwrap(await db.from("leads").select("id, name, business_name").order("name").limit(1000));
 }
+
+const PROJECT = "id, client_id, name, status, phase, next_step, started_on, target_date";
+
+export async function getProjectForClient(clientId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return null;
+  const db = await crmDb();
+  const { data, error } = await db.from("projects").select(PROJECT).eq("client_id", clientId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function getMilestones(projectId: string) {
+  const db = await crmDb();
+  return unwrap(
+    await db
+      .from("milestones")
+      .select("id, position, title, scope, amount_cents, currency, status, payment_status, payment_url, due_on, paid_on")
+      .eq("project_id", projectId)
+      .order("position"),
+  );
+}
+
+export type Milestone = Awaited<ReturnType<typeof getMilestones>>[number];
+export type Project = NonNullable<Awaited<ReturnType<typeof getProjectForClient>>>;

@@ -6,7 +6,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { createClientLogin, resetClientPasscode, setClientLoginDisabled } from "@/features/clients/actions";
 import { LoginCard } from "@/features/clients/components/login-card";
 import { LoginStatus } from "@/features/clients/components/login-status";
-import { getClient } from "@/features/clients/queries";
+import { createProject, updateProject } from "@/features/clients/project-actions";
+import { ProjectForm } from "@/features/clients/components/project-form";
+import { PROJECT_STATUS_LABEL } from "@/features/clients/projects";
+import { Card } from "@/components/ui/form";
+import { getClient, getProjectForClient } from "@/features/clients/queries";
 import { formatDateTime } from "@/lib/dates";
 
 export const metadata = { title: "Client" };
@@ -15,6 +19,7 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
   const client = await getClient((await params).id);
   if (!client) notFound();
   const login = client.logins[0];
+  const project = await getProjectForClient(client.id);
 
   return (
     <>
@@ -35,6 +40,38 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
           </>
         }
       />
+      <Card
+        title="Project"
+        description="What the client sees on their overview."
+        actions={
+          project && (
+            <Link href={`/clients/${client.id}/project`} className="text-sm font-medium text-accent hover:underline">
+              Milestones →
+            </Link>
+          )
+        }
+        className="mb-6"
+      >
+        {project ? (
+          <>
+            <p className="mb-4 text-xs text-muted">Status: {PROJECT_STATUS_LABEL[project.status]}</p>
+            <ProjectForm
+              key={project.id}
+              action={updateProject.bind(null, project.id)}
+              initial={{
+                name: project.name,
+                status: project.status,
+                phase: project.phase ?? "",
+                next_step: project.next_step ?? "",
+                started_on: project.started_on ?? "",
+                target_date: project.target_date ?? "",
+              }}
+            />
+          </>
+        ) : (
+          <ProjectForm action={createProject.bind(null, client.id)} defaultName={client.name} />
+        )}
+      </Card>
       <LoginCard
         key={client.id}
         login={

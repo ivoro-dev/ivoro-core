@@ -13,7 +13,7 @@ Internal app behind ivoro.dev, hosted at core.ivoro.dev. One admin logs in and r
   Spec: `docs/OUTREACH-PIPELINE.md`.
 - **Content**: blog posts and reels that ivoro.dev pulls. **Not started** (types and tables only).
 - **Client portal control**: Clients area plus `/api/portal/*` for the separate portal app (`../client_portal`).
-  **Planned 4 Dec 2026; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
+  **Planned 4 Dec 2026; M2.1 and M2.2 done 6 Dec; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
 
 Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 
@@ -23,7 +23,7 @@ Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 | --- | --- |
 | Next.js app, auth, layout, theme | Done |
 | Supabase connection + schema | Done, all three migrations applied to the live project |
-| Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events` live |
+| Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events`, `projects`, `milestones`, `updates` live |
 | Clients area `/clients` | Done and checked live: add client, create login, reset passcode, disable, turn back on |
 | Client portal API | Auth routes done and checked live (login, logout, me, passcode) |
 | CRM (spec v1) | Done and tested end to end |
@@ -167,10 +167,45 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Add rate limiting to the public lead endpoint (only a honeypot today).
 - Overview page: counts for Today, pipeline by stage, open deal value.
 - Content: blog and reels CRUD, and `GET /api/public/content` for ivoro.dev.
-- Client portal M1.8: the Milestone 1 check, both apps.
+- Client portal M2.3: updates composer (write, edit, publish, unpublish) on the project page.
 - Clients area: no way to edit or archive a client yet (not in any milestone task).
 
 ## Log
+
+### 6 Dec 2026 (client portal M2.2)
+
+- Admin for projects and milestones. Client page has a **Project** card (create or edit: name, status, phase, next
+  step, dates). `/clients/[id]/project` is the milestone editor: add, edit (scope, amount, currency, status, due date,
+  payment status and link, paid date), up/down reorder, delete. Marking paid with no date uses today; any other
+  payment status clears the date (the database rule). Money is typed as decimals and stored as cents.
+- Migration `20261206000001_reorder_milestones.sql` (applied with the CLI): `reorder_milestones(project, ids[])`, one
+  call is one transaction, so swaps get past the deferred unique rule. Service role only.
+- Code: `features/clients/project-actions.ts`, `projects.ts` (pure helpers), `queries.ts`, `components/project-form`,
+  `milestone-form`, `milestone-list`. Every action goes through `crmDb()` (session check) and scopes milestone
+  edits to the project id.
+- Checks: `npm test` 61 passed (4 new); `tsc` and `eslint` clean; live DB: reorder works, missing or duplicate ids
+  refused, publishable key denied (test rows removed). **Not clicked through in a browser**, and `next build` not run.
+
+### 6 Dec 2026 (client portal M2.1)
+
+- Migration `20261206000000_portal_projects.sql` (applied with the CLI): `projects` (one per client: unique
+  `client_id`), `milestones`, `updates`, enums `project_status`, `milestone_status`, `payment_status`. Same access
+  rules as the CRM. Types updated in `database.types.ts`.
+- Database rules: paid means a `paid_on` date and a date means paid; amount is integer cents, not negative;
+  currency is three capital letters (default **USD**, my guess, change if Ivoro bills in another); a client with a
+  project can't be deleted; an update with `published_at` null is a draft; deleting a project removes its
+  milestones and updates.
+- **Reordering milestones:** `(project_id, position)` is unique but deferred, which only helps inside one
+  transaction. Two separate updates that swap positions are refused (checked). M2.2 must reorder through one
+  database function (or a transaction), not row by row.
+- Checks: 15 live checks passed (defaults, one project per client, the rules above, publishable key denied), test
+  rows removed; `tsc` clean. `eslint` and `npm test` re-run only for lint (see end of session).
+
+### 6 Dec 2026 (client portal M1.8, Milestone 1 check)
+
+- No Core code changed. `npm test` 57 passed; `tsc` and `eslint` clean in both apps; live auth script all passed
+  (test rows removed). Browser click-through done only in part; details and gaps in the portal's PROGRESS.
+- Milestone 1 is complete.
 
 ### 6 Dec 2026 (client portal M1.7, portal only)
 

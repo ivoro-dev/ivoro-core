@@ -24,6 +24,10 @@ export type PortalEventType =
   | "file_uploaded"
   | "need_sent";
 
+export type ProjectStatus = "planning" | "active" | "paused" | "done";
+export type MilestoneStatus = "planned" | "in_progress" | "awaiting_approval" | "approved";
+export type PaymentStatus = "unpaid" | "invoiced" | "paid";
+
 type CrmOptionRow = {
   id: string;
   list: OptionList;
@@ -160,6 +164,43 @@ type PortalEventRow = {
   created_at: string;
 };
 
+type ProjectRow = Timestamps & {
+  id: string;
+  client_id: string;
+  name: string;
+  status: ProjectStatus;
+  phase: string | null;
+  next_step: string | null;
+  started_on: string | null;
+  target_date: string | null;
+};
+
+type MilestoneRow = Timestamps & {
+  id: string;
+  project_id: string;
+  position: number;
+  title: string;
+  scope: string | null;
+  /** Integer cents. */
+  amount_cents: number;
+  /** Three capital letters, e.g. USD. */
+  currency: string;
+  status: MilestoneStatus;
+  payment_status: PaymentStatus;
+  payment_url: string | null;
+  due_on: string | null;
+  /** Set exactly when payment_status is paid (enforced by the database). */
+  paid_on: string | null;
+};
+
+type UpdateRow = Timestamps & {
+  id: string;
+  project_id: string;
+  body: string;
+  /** Null while it is a draft. */
+  published_at: string | null;
+};
+
 // Insert: required columns stay required, columns with defaults or nullable become optional.
 type Table<Row, Required extends keyof Row, Relationships extends unknown[] = []> = {
   Row: Row;
@@ -199,11 +240,18 @@ export type Database = {
         [BelongsTo<"portal_sessions_portal_user_id_fkey", "portal_user_id", "portal_users">]
       >;
       portal_events: Table<PortalEventRow, "type">;
+      projects: Table<ProjectRow, "client_id" | "name", [BelongsTo<"projects_client_id_fkey", "client_id", "clients">]>;
+      milestones: Table<
+        MilestoneRow,
+        "project_id" | "position" | "title",
+        [BelongsTo<"milestones_project_id_fkey", "project_id", "projects">]
+      >;
+      updates: Table<UpdateRow, "project_id" | "body", [BelongsTo<"updates_project_id_fkey", "project_id", "projects">]>;
     };
     Views: {
       lead_overview: { Row: LeadOverviewRow; Relationships: [] };
     };
-    Functions: { [_ in never]: never };
+    Functions: { reorder_milestones: { Args: { p_project_id: string; p_ids: string[] }; Returns: undefined } };
     Enums: {
       lead_source: LeadSource;
       audit_status: AuditStatus;
@@ -211,6 +259,9 @@ export type Database = {
       deal_status: DealStatus;
       content_status: ContentStatus;
       portal_event_type: PortalEventType;
+      project_status: ProjectStatus;
+      milestone_status: MilestoneStatus;
+      payment_status: PaymentStatus;
     };
     CompositeTypes: { [_ in never]: never };
   };
