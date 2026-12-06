@@ -58,3 +58,16 @@ export async function getMilestones(projectId: string) {
 
 export type Milestone = Awaited<ReturnType<typeof getMilestones>>[number];
 export type Project = NonNullable<Awaited<ReturnType<typeof getProjectForClient>>>;
+
+export async function getUpdates(projectId: string) {
+  const db = await crmDb();
+  return unwrap(
+    await db
+      .from("updates")
+      .select("id, body, published_at, created_at, updated_at")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false }),
+  );
+}
+
+export type ProjectUpdate = Awaited<ReturnType<typeof getUpdates>>[number];

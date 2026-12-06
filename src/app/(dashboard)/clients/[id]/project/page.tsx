@@ -5,8 +5,20 @@ import { Bone, Card, EmptyState } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
 import { MilestoneForm } from "@/features/clients/components/milestone-form";
 import { MilestoneList } from "@/features/clients/components/milestone-list";
-import { addMilestone, deleteMilestone, moveMilestone, updateMilestone } from "@/features/clients/project-actions";
-import { getClient, getMilestones, getProjectForClient } from "@/features/clients/queries";
+import { UpdateForm } from "@/features/clients/components/update-form";
+import { UpdateList } from "@/features/clients/components/update-list";
+import {
+  addMilestone,
+  addUpdate,
+  deleteMilestone,
+  deleteUpdate,
+  moveMilestone,
+  publishUpdate,
+  unpublishUpdate,
+  updateMilestone,
+  updateUpdate,
+} from "@/features/clients/project-actions";
+import { getClient, getMilestones, getProjectForClient, getUpdates } from "@/features/clients/queries";
 import { PROJECT_STATUS_LABEL } from "@/features/clients/projects";
 
 export const metadata = { title: "Project" };
@@ -16,7 +28,7 @@ async function Project({ params }: { params: Promise<{ id: string }> }) {
   if (!client) notFound();
   const project = await getProjectForClient(client.id);
   if (!project) notFound();
-  const milestones = await getMilestones(project.id);
+  const [milestones, updates] = await Promise.all([getMilestones(project.id), getUpdates(project.id)]);
 
   return (
     <>
@@ -40,6 +52,23 @@ async function Project({ params }: { params: Promise<{ id: string }> }) {
         <Card title="Add milestone">
           <MilestoneForm action={addMilestone.bind(null, project.id)} />
         </Card>
+        <h2 className="mt-4 text-lg font-semibold">Updates</h2>
+        <Card title="Write update">
+          <UpdateForm action={addUpdate.bind(null, project.id)} />
+        </Card>
+        {updates.length === 0 ? (
+          <EmptyState title="No updates yet">Drafts stay private until you publish them.</EmptyState>
+        ) : (
+          <UpdateList
+            updates={updates}
+            actions={{
+              update: updateUpdate.bind(null, project.id),
+              publish: publishUpdate.bind(null, project.id),
+              unpublish: unpublishUpdate.bind(null, project.id),
+              remove: deleteUpdate.bind(null, project.id),
+            }}
+          />
+        )}
       </div>
     </>
   );

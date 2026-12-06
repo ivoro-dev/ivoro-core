@@ -13,7 +13,7 @@ Internal app behind ivoro.dev, hosted at core.ivoro.dev. One admin logs in and r
   Spec: `docs/OUTREACH-PIPELINE.md`.
 - **Content**: blog posts and reels that ivoro.dev pulls. **Not started** (types and tables only).
 - **Client portal control**: Clients area plus `/api/portal/*` for the separate portal app (`../client_portal`).
-  **Planned 4 Dec 2026; M2.1 and M2.2 done 6 Dec; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
+  **Planned 4 Dec 2026; M2.1 to M2.4 done 6 Dec; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
 
 Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 
@@ -25,7 +25,7 @@ Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 | Supabase connection + schema | Done, all three migrations applied to the live project |
 | Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events`, `projects`, `milestones`, `updates` live |
 | Clients area `/clients` | Done and checked live: add client, create login, reset passcode, disable, turn back on |
-| Client portal API | Auth routes done and checked live (login, logout, me, passcode) |
+| Client portal API | Auth routes done and checked live (login, logout, me, passcode); project routes (M2.4) done and checked live |
 | CRM (spec v1) | Done and tested end to end |
 | Website lead endpoint `POST /api/public/leads` | Done and tested; ivoro.dev form not yet wired to it |
 | Capture `/crm/capture` (AI parser + regex) | Done, live-tested with a real Gemini key. The only way in (**New lead** button). AI fallback chain (3 Dec) mock-tested only: Groq not yet run with a real key |
@@ -167,10 +167,36 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Add rate limiting to the public lead endpoint (only a honeypot today).
 - Overview page: counts for Today, pipeline by stage, open deal value.
 - Content: blog and reels CRUD, and `GET /api/public/content` for ivoro.dev.
-- Client portal M2.3: updates composer (write, edit, publish, unpublish) on the project page.
+- Client portal M2.5 to M2.7 (portal side: overview, milestones and payments, updates pages).
 - Clients area: no way to edit or archive a client yet (not in any milestone task).
 
 ## Log
+
+### 6 Dec 2026 (client portal M2.4)
+
+- Read-only routes: `GET /api/portal/projects`, `/projects/:id`, `.../milestones`, `.../updates`, exactly as in
+  `PORTAL-API.md` (no contract change). No migration. Each starts with `requirePortalSession` and looks the project
+  up by `client_id = session.client.id` and id, so another client's id, a missing id and a malformed id all give
+  `404 not_found`. Updates: published only, newest first.
+- My calls: `currentMilestone` is the first milestone by position that is not `approved` (null if none);
+  `counts` are `0` until Milestone 3; a client with no project gets `{ projects: [] }`.
+- Code: `features/portal/projects.ts` (handlers), `project-reader.ts` (database reads, swappable in tests),
+  `project-shapes.ts` (row to JSON, pure), routes under `src/app/api/portal/projects/`.
+- Checks: `npm test` 67 passed (6 new); `tsc` and `eslint` clean; new `tests/portal-projects.live.mjs` passed 12 live
+  checks against the dev server and database (two clients, cross-client 404s, drafts hidden, bad secret/token),
+  test rows removed. `next build` not run.
+
+### 6 Dec 2026 (client portal M2.3)
+
+- Updates composer on the project page (`/clients/[id]/project`, below the milestones). Write a new update with
+  **Save draft** or **Publish**; each update in the list has Edit (text only), Publish / Unpublish and Delete.
+  No migration. Draft = `published_at` null. Publishing stamps the current time; editing keeps the date; unpublishing
+  clears it, so publishing again moves it to the top of the client's list (my call). Text is required, up to 5000 characters.
+- Code: `project-actions.ts` (`addUpdate`, `updateUpdate`, `publishUpdate`, `unpublishUpdate`, `deleteUpdate`, all through
+  `crmDb()` and scoped to the project id), `queries.ts` (`getUpdates`), `components/update-form`, `update-list`.
+- Checks: `npm test` 61 passed; `tsc` and `eslint` clean; live DB: draft default, blank refused, publish, unpublish, wrong
+  project edits nothing, publishable key denied, cascade on project delete (test rows removed). **Not clicked through in a
+  browser** (dev server not running), no new unit tests (no pure logic to test), `next build` not run.
 
 ### 6 Dec 2026 (client portal M2.2)
 

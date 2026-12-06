@@ -140,3 +140,66 @@ export async function moveMilestone(projectId: string, milestoneId: string, dire
   [ids[from], ids[to]] = [ids[to], ids[from]];
   await reorderMilestones(projectId, ids);
 }
+
+// Updates. `published_at` null is a draft; the client sees an update only once it is set.
+
+function updateBody(fd: FormData) {
+  return p.required(fd, "body", "The update", 5000);
+}
+
+/** The submit button's `intent` decides: "publish" posts it now, anything else saves a draft. */
+export async function addUpdate(projectId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const db = await crmDb();
+  try {
+    const published_at = fd.get("intent") === "publish" ? new Date().toISOString() : null;
+    const { error } = await db.from("updates").insert({ project_id: projectId, body: updateBody(fd), published_at });
+    if (error) return { error: dbErrorMessage(error), values: p.formValues(fd) };
+  } catch (e) {
+    return fail(e, fd);
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** Edits the text only. A published update keeps its date and stays published. */
+export async function updateUpdate(projectId: string, updateId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const db = await crmDb();
+  try {
+    const { error } = await db
+      .from("updates")
+      .update({ body: updateBody(fd) })
+      .eq("id", updateId)
+      .eq("project_id", projectId);
+    if (error) return { error: dbErrorMessage(error), values: p.formValues(fd) };
+  } catch (e) {
+    return fail(e, fd);
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** Publishing (again) stamps the current time, so a re-published update moves to the top of the client's list. */
+export async function publishUpdate(projectId: string, updateId: string) {
+  const db = await crmDb();
+  const { error } = await db
+    .from("updates")
+    .update({ published_at: new Date().toISOString() })
+    .eq("id", updateId)
+    .eq("project_id", projectId);
+  if (error) throw new Error(dbErrorMessage(error));
+  refresh();
+}
+
+export async function unpublishUpdate(projectId: string, updateId: string) {
+  const db = await crmDb();
+  const { error } = await db.from("updates").update({ published_at: null }).eq("id", updateId).eq("project_id", projectId);
+  if (error) throw new Error(dbErrorMessage(error));
+  refresh();
+}
+
+export async function deleteUpdate(projectId: string, updateId: string) {
+  const db = await crmDb();
+  const { error } = await db.from("updates").delete().eq("id", updateId).eq("project_id", projectId);
+  if (error) throw new Error(dbErrorMessage(error));
+  refresh();
+}
