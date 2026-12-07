@@ -51,11 +51,11 @@ test("list shows only the client's own project", async () => {
 });
 
 test("project detail: current milestone is the first not approved, latest update is published only", async () => {
-  const body = await (await getProject(session("c1"), A, reader)).json();
+  const body = await (await getProject(session("c1"), A, reader, { openCounts: async () => ({ pendingApprovals: 2, openNeeds: 3 }) })).json();
   assert.equal(body.project.nextStep, "Review");
   assert.equal(body.currentMilestone.title, "M2");
   assert.equal(body.latestUpdate.id, "new");
-  assert.deepEqual(body.counts, { pendingApprovals: 0, openNeeds: 0 });
+  assert.deepEqual(body.counts, { pendingApprovals: 2, openNeeds: 3 });
 });
 
 test("another client's project, a missing id and a malformed id are all 404", async () => {
@@ -82,7 +82,7 @@ test("updates: published only, newest first", async () => {
 
 test("a project with nothing in it answers empty, not an error", async () => {
   const empty: ProjectReader = { ...reader, milestones: async () => [], publishedUpdates: async () => [] };
-  const body = await (await getProject(session("c1"), A, empty)).json();
+  const body = await (await getProject(session("c1"), A, empty, { openCounts: async () => ({ pendingApprovals: 0, openNeeds: 0 }) })).json();
   assert.equal(body.currentMilestone, null);
   assert.equal(body.latestUpdate, null);
 });

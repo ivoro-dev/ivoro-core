@@ -13,7 +13,7 @@ Internal app behind ivoro.dev, hosted at core.ivoro.dev. One admin logs in and r
   Spec: `docs/OUTREACH-PIPELINE.md`.
 - **Content**: blog posts and reels that ivoro.dev pulls. **Not started** (types and tables only).
 - **Client portal control**: Clients area plus `/api/portal/*` for the separate portal app (`../client_portal`).
-  **Planned 4 Dec 2026; M2.1 to M2.4 done 6 Dec; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
+  **Planned 4 Dec 2026; M2.1 to M2.4 done 6 Dec; M3.1 (needs, approvals, files tables and storage bucket) and M3.2 (admin needs and approvals) and M3.3 (admin files) and M3.4 (API for needs, approvals, files) done 7 Dec; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
 
 Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 
@@ -23,9 +23,9 @@ Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 | --- | --- |
 | Next.js app, auth, layout, theme | Done |
 | Supabase connection + schema | Done, all three migrations applied to the live project |
-| Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events`, `projects`, `milestones`, `updates` live |
+| Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events`, `projects`, `milestones`, `updates`, `needs`, `approvals`, `files` live, plus private bucket `portal-files` |
 | Clients area `/clients` | Done and checked live: add client, create login, reset passcode, disable, turn back on |
-| Client portal API | Auth routes done and checked live (login, logout, me, passcode); project routes (M2.4) done and checked live |
+| Client portal API | Auth routes done and checked live (login, logout, me, passcode); project routes (M2.4) done and checked live; needs, approvals, files routes (M3.4) done and checked live |
 | CRM (spec v1) | Done and tested end to end |
 | Website lead endpoint `POST /api/public/leads` | Done and tested; ivoro.dev form not yet wired to it |
 | Capture `/crm/capture` (AI parser + regex) | Done, live-tested with a real Gemini key. The only way in (**New lead** button). AI fallback chain (3 Dec) mock-tested only: Groq not yet run with a real key |
@@ -167,10 +167,76 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Add rate limiting to the public lead endpoint (only a honeypot today).
 - Overview page: counts for Today, pipeline by stage, open deal value.
 - Content: blog and reels CRUD, and `GET /api/public/content` for ivoro.dev.
-- Client portal M3.1 (migration and storage: `needs`, `approvals`, `files`, private bucket).
+- Client portal M3.5 to M3.8 (portal pages, then the Milestone 3 check). M4 clean-up must also delete stored bytes when a project is deleted, and pending files older than a day.
 - Clients area: no way to edit or archive a client yet (not in any milestone task).
 
 ## Log
+
+### 7 Dec 2026 (client portal M3.5, portal only)
+
+- The portal has the Approvals page. No Core code changed. Checked against this app with a temporary client (approve, request
+  changes, 409, download route errors), rows removed. Details in the portal's PROGRESS.
+
+### 7 Dec 2026 (client portal M3.4)
+
+- Seven routes from `PORTAL-API.md`: `GET projects/:id/needs|approvals|files`, `POST needs/:id/sent`, `POST approvals/:id/decision`,
+  `POST files/upload-url`, `POST files/:id/complete`, `GET files/:id/download`. No migration. `counts` on the project detail are now real.
+  Code: `features/portal/requests.ts` (handlers), `request-store.ts` (database and storage, swappable in tests), `request-shapes.ts`
+  (pure), routes under `src/app/api/portal/`. `readJson()` added to `request.ts`.
+- Contract details I settled (written into `PORTAL-API.md`): only ready files are listed; `approvals[].file` is the first attached
+  file or null; sent twice is `200`, sent after done is `409`; decision note optional for approve, required for changes (2000 chars);
+  two simultaneous decisions: one `200`, one `409` (one UPDATE that only matches while pending); the client can complete only their own
+  uploads; storage path is `client/<clientId>/project/<projectId>/<fileId>-<safeName>`; a failed signed URL removes the pending row.
+- Checks: `tsc` and `eslint` clean; `npm test` 80 passed (13 new in `requests.test.ts`); new `tests/portal-requests.live.mjs` passed
+  30 live checks against the dev server, database and bucket (real PUT to the signed URL, 5-minute download link returning the bytes,
+  26 MB + 1 refused, every cross-client id 404, concurrent decisions), test rows and objects removed. `next build` not run.
+- Found: deleting a login that has decided an approval fails (the "decision is final" trigger blocks the `set null` on `decided_by`).
+  Nothing deletes logins today (disable only); if that ever changes, delete the project first or relax the trigger in a migration.
+
+### 7 Dec 2026 (client portal M3.3)
+
+- Project page has a **Files** section above Updates: upload (optional "attach to" an approval or request, which covers the
+  optional file on an approval M3.2 left out), one list of files both ways with who sent it, size, date and what it is
+  attached to, Download, and Delete for Ivoro's own uploads. No migration.
+- How it works: the browser asks `startUpload` (inserts a `pending` row, returns a signed upload URL), PUTs the bytes
+  straight to the private bucket (a server action body is too small for 25 MB), then `completeUpload` checks the object
+  exists and sets `ready`. Download makes a 5-minute signed link under the real name. Delete removes the stored bytes
+  first, then the row; the client's files can't be deleted from here (my call). A failed upload leaves a `pending` row
+  that shows as "Upload unfinished" and can be deleted. Code: `file-actions.ts`, `files.ts` (pure), `getFiles`,
+  `components/file-upload`, `file-list`.
+- Checks: `tsc` and `eslint` clean; `npm test` 70 passed (3 new for names, paths, sizes); live bucket: signed upload,
+  PUT without extra headers, list, signed download with the file name, remove all worked (test object removed).
+  **Not clicked through in a browser**, the actions themselves (session-checked) not run live, `next build` not run.
+
+### 7 Dec 2026 (client portal M3.2)
+
+- Project page (`/clients/[id]/project`) now has **Approvals** and **What we need from the client** sections, above Updates.
+  Needs: add (title, details, due date), edit, Mark done / Reopen, delete. Approvals: request (title, details, link,
+  optional milestone), edit while pending, delete (with confirm), and the client's decision, note, who and when.
+  No migration. Code: `request-actions.ts`, `getNeeds` / `getApprovals` in `queries.ts`, `components/need-*`, `approval-*`.
+- My calls: **the optional file on an approval is not in M3.2**, it needs the upload code of M3.3 (the link field covers
+  it until then). A decided approval can't be edited in the UI (the database only freezes the decision fields; this
+  keeps the thing they decided on from changing). Reopen sets a need back to `open`. The action checks the chosen
+  milestone belongs to the project (the database does not).
+- Checks: `tsc` and `eslint` clean; `npm test` 67 passed; live DB: the decision join returns the client's name, an
+  edit of a decided approval matches no row, a need goes to done, test rows removed. **Not clicked through in a
+  browser**, no new unit tests (no pure logic), `next build` not run.
+
+### 7 Dec 2026 (client portal M3.1)
+
+- Migration `20261207000000_portal_needs_approvals_files.sql` (applied with the CLI): `needs`, `approvals`, `files`,
+  enums `need_status`, `approval_status`, `file_uploader`, `file_upload_status`, and the private bucket `portal-files`
+  (25 MB limit, not public). Same access rules as the other portal tables. Types updated in `database.types.ts`.
+- Database rules: a decision has a time and a time means decided; changes requested needs a note; **a decided approval
+  can't change** (trigger); file size is 1 byte to 25 MB; storage path is unique; a file belongs to a need or an
+  approval, not both. Deleting a project removes its needs, approvals and files rows; deleting a need or approval
+  keeps its files (link cleared); deleting a milestone keeps its approvals.
+- My calls: `approvals.decided_by` is a `portal_users` id (the API turns it into a name for `decidedBy`); a need's
+  `done` is set by admin, `sent` by the client. Deleting a project or file row **does not delete the stored bytes**:
+  M3.3 and the M4 clean-up must remove storage objects themselves. The database does not check that an approval's
+  milestone belongs to the same project: M3.2 must.
+- Checks: 20 live checks passed (defaults, every rule above, publishable key denied, bucket private with 25 MB, signed
+  upload URL created, public URL refused, cascade), test rows removed; `tsc` clean. `eslint` and `next build` not run.
 
 ### 7 Dec 2026 (client portal M2.8, Milestone 2 check)
 

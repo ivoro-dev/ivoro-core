@@ -27,6 +27,10 @@ export type PortalEventType =
 export type ProjectStatus = "planning" | "active" | "paused" | "done";
 export type MilestoneStatus = "planned" | "in_progress" | "awaiting_approval" | "approved";
 export type PaymentStatus = "unpaid" | "invoiced" | "paid";
+export type NeedStatus = "open" | "sent" | "done";
+export type ApprovalStatus = "pending" | "approved" | "changes_requested";
+export type FileUploader = "ivoro" | "client";
+export type FileUploadStatus = "pending" | "ready";
 
 type CrmOptionRow = {
   id: string;
@@ -201,6 +205,46 @@ type UpdateRow = Timestamps & {
   published_at: string | null;
 };
 
+type NeedRow = Timestamps & {
+  id: string;
+  project_id: string;
+  title: string;
+  details: string | null;
+  status: NeedStatus;
+  due_on: string | null;
+};
+
+type ApprovalRow = Timestamps & {
+  id: string;
+  project_id: string;
+  milestone_id: string | null;
+  title: string;
+  details: string | null;
+  link_url: string | null;
+  status: ApprovalStatus;
+  /** Required when status is changes_requested (database rule). */
+  client_note: string | null;
+  /** Set exactly when status is not pending (database rule). Decisions are final. */
+  decided_at: string | null;
+  decided_by: string | null;
+};
+
+type FileRow = Timestamps & {
+  id: string;
+  project_id: string;
+  /** A file belongs to a need or an approval, not both. */
+  need_id: string | null;
+  approval_id: string | null;
+  uploaded_by: FileUploader;
+  /** Path in the private `portal-files` bucket. */
+  storage_path: string;
+  name: string;
+  /** 1 to 26214400 (25 MB). */
+  size_bytes: number;
+  mime: string;
+  upload_status: FileUploadStatus;
+};
+
 // Insert: required columns stay required, columns with defaults or nullable become optional.
 type Table<Row, Required extends keyof Row, Relationships extends unknown[] = []> = {
   Row: Row;
@@ -247,6 +291,25 @@ export type Database = {
         [BelongsTo<"milestones_project_id_fkey", "project_id", "projects">]
       >;
       updates: Table<UpdateRow, "project_id" | "body", [BelongsTo<"updates_project_id_fkey", "project_id", "projects">]>;
+      needs: Table<NeedRow, "project_id" | "title", [BelongsTo<"needs_project_id_fkey", "project_id", "projects">]>;
+      approvals: Table<
+        ApprovalRow,
+        "project_id" | "title",
+        [
+          BelongsTo<"approvals_project_id_fkey", "project_id", "projects">,
+          BelongsTo<"approvals_milestone_id_fkey", "milestone_id", "milestones">,
+          BelongsTo<"approvals_decided_by_fkey", "decided_by", "portal_users">,
+        ]
+      >;
+      files: Table<
+        FileRow,
+        "project_id" | "uploaded_by" | "storage_path" | "name" | "size_bytes",
+        [
+          BelongsTo<"files_project_id_fkey", "project_id", "projects">,
+          BelongsTo<"files_need_id_fkey", "need_id", "needs">,
+          BelongsTo<"files_approval_id_fkey", "approval_id", "approvals">,
+        ]
+      >;
     };
     Views: {
       lead_overview: { Row: LeadOverviewRow; Relationships: [] };
@@ -262,6 +325,10 @@ export type Database = {
       project_status: ProjectStatus;
       milestone_status: MilestoneStatus;
       payment_status: PaymentStatus;
+      need_status: NeedStatus;
+      approval_status: ApprovalStatus;
+      file_uploader: FileUploader;
+      file_upload_status: FileUploadStatus;
     };
     CompositeTypes: { [_ in never]: never };
   };

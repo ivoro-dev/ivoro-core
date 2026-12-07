@@ -8,6 +8,18 @@ const MAX_FIELD: Record<string, number> = { username: 100 };
 
 const badRequest = () => portalError(400, "bad_request", "Something in that form was missing or not valid.");
 
+/** The JSON object of a request body, or a 400. For routes with optional or non-text fields. */
+export async function readJson(request: Request): Promise<Record<string, unknown> | Response> {
+  const text = await request.text();
+  if (text.length > MAX_BODY) return badRequest();
+  try {
+    const body: unknown = JSON.parse(text);
+    return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : badRequest();
+  } catch {
+    return badRequest();
+  }
+}
+
 /** The named text fields of a JSON body, or a 400. */
 export async function readFields<K extends string>(
   request: Request,

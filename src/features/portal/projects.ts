@@ -2,6 +2,7 @@ import "server-only";
 import { portalError } from "./errors";
 import type { PortalSession } from "./guard";
 import { supabaseProjectReader, type ProjectReader } from "./project-reader";
+import { supabaseRequestStore, type RequestStore } from "./request-store";
 import { currentMilestone, toMilestone, toProject, toUpdate } from "./project-shapes";
 
 // Read-only project data for the portal (PORTAL-API.md, Milestone 2). The route has already checked the session.
@@ -21,17 +22,25 @@ async function own(session: PortalSession, id: string, reader: ProjectReader) {
   return reader.projectForClient(session.client.id, id);
 }
 
-export async function getProject(session: PortalSession, id: string, reader: ProjectReader = supabaseProjectReader) {
+export async function getProject(
+  session: PortalSession,
+  id: string,
+  reader: ProjectReader = supabaseProjectReader,
+  store: Pick<RequestStore, "openCounts"> = supabaseRequestStore,
+) {
   const project = await own(session, id, reader);
   if (!project) return notFound();
-  const [milestones, updates] = await Promise.all([reader.milestones(project.id), reader.publishedUpdates(project.id, 1)]);
+  const [milestones, updates, counts] = await Promise.all([
+    reader.milestones(project.id),
+    reader.publishedUpdates(project.id, 1),
+    store.openCounts(project.id),
+  ]);
   const current = currentMilestone(milestones);
   return Response.json({
     project: toProject(project),
     currentMilestone: current ? toMilestone(current) : null,
     latestUpdate: updates[0] ? toUpdate(updates[0]) : null,
-    // Approvals and needs arrive in Milestone 3.
-    counts: { pendingApprovals: 0, openNeeds: 0 },
+    counts,
   });
 }
 

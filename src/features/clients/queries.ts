@@ -71,3 +71,45 @@ export async function getUpdates(projectId: string) {
 }
 
 export type ProjectUpdate = Awaited<ReturnType<typeof getUpdates>>[number];
+
+export async function getNeeds(projectId: string) {
+  const db = await crmDb();
+  return unwrap(
+    await db
+      .from("needs")
+      .select("id, title, details, status, due_on, created_at")
+      .eq("project_id", projectId)
+      .order("created_at"),
+  );
+}
+
+export async function getApprovals(projectId: string) {
+  const db = await crmDb();
+  return unwrap(
+    await db
+      .from("approvals")
+      .select(
+        "id, milestone_id, title, details, link_url, status, client_note, decided_at, created_at, decider:portal_users(display_name, username)",
+      )
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false }),
+  );
+}
+
+export type Need = Awaited<ReturnType<typeof getNeeds>>[number];
+export type Approval = Awaited<ReturnType<typeof getApprovals>>[number];
+
+export async function getFiles(projectId: string) {
+  const db = await crmDb();
+  return unwrap(
+    await db
+      .from("files")
+      .select(
+        "id, name, size_bytes, mime, uploaded_by, upload_status, created_at, need:needs(title), approval:approvals(title)",
+      )
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false }),
+  );
+}
+
+export type ProjectFile = Awaited<ReturnType<typeof getFiles>>[number];
