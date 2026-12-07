@@ -167,10 +167,18 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Add rate limiting to the public lead endpoint (only a honeypot today).
 - Overview page: counts for Today, pipeline by stage, open deal value.
 - Content: blog and reels CRUD, and `GET /api/public/content` for ivoro.dev.
-- Client portal M2.5 to M2.7 (portal side: overview, milestones and payments, updates pages).
+- Client portal M3.1 (migration and storage: `needs`, `approvals`, `files`, private bucket).
 - Clients area: no way to edit or archive a client yet (not in any milestone task).
 
 ## Log
+
+### 7 Dec 2026 (client portal M2.8, Milestone 2 check)
+
+- No Core code changed. Core tests, live script and lint all pass; cross-client 404s confirmed in the browser. Milestone 2 is complete. Details in the portal's PROGRESS.
+
+### 7 Dec 2026 (client portal M2.7, portal only)
+
+- The portal has the Updates page. No Core code changed. Details in the portal's PROGRESS.
 
 ### 6 Dec 2026 (client portal M2.4)
 
