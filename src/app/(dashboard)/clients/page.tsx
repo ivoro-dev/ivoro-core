@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar } from "@/components/ui/avatar";
-import { Bone, Card, EmptyState } from "@/components/ui/form";
+import { Bone, Card, Chip, EmptyState } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
-import { createClient } from "@/features/clients/actions";
+import { createClient, createDemo } from "@/features/clients/actions";
+import { DemoCard } from "@/features/clients/components/demo-card";
 import { ClientForm } from "@/features/clients/components/client-form";
 import { LoginStatus } from "@/features/clients/components/login-status";
 import { getClients, getLeadChoices } from "@/features/clients/queries";
@@ -18,6 +19,7 @@ async function Clients() {
       <Card title="New client">
         <ClientForm action={createClient} leads={leads} />
       </Card>
+      {!clients.some((c) => c.is_demo) && <DemoCard create={createDemo} />}
       {clients.length === 0 ? (
         <EmptyState title="No clients yet">Add the first one above, then create their portal login.</EmptyState>
       ) : (
@@ -29,7 +31,9 @@ async function Clients() {
                 <Link href={`/clients/${client.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3.5 hover:bg-raised/60">
                   <Avatar name={client.name} />
                   <span className="min-w-0 flex-1 basis-40">
-                    <span className="block truncate text-sm font-semibold text-foreground">{client.name}</span>
+                    <span className="block truncate text-sm font-semibold text-foreground">
+                      {client.name} {client.is_demo && <Chip tone="accent">Demo</Chip>}
+                    </span>
                     <span className="block truncate text-xs text-muted">{client.company || "No company"}</span>
                   </span>
                   <span className="text-xs text-muted tabular-nums">

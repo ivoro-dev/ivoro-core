@@ -18,7 +18,7 @@ before(async () => {
 const session: PortalSession = {
   sessionId: "s1",
   user: { id: "u1", username: "sam", displayName: "Sam", mustChangePasscode: true },
-  client: { id: "c1", name: "Acme", company: "Acme Ltd" },
+  client: { id: "c1", name: "Acme", company: "Acme Ltd", isDemo: false },
 };
 
 async function twoSessions() {
@@ -39,7 +39,7 @@ test("me returns the contract's fields only", async () => {
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), {
     user: { displayName: "Sam", username: "sam", mustChangePasscode: true },
-    client: { name: "Acme", company: "Acme Ltd" },
+    client: { name: "Acme", company: "Acme Ltd", isDemo: false },
   });
 });
 

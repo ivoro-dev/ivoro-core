@@ -24,12 +24,15 @@ export function LoginCard({
   create,
   reset,
   setDisabled,
+  welcome,
 }: {
   login: LoginView | null;
   status: React.ReactNode;
   create: (prev: LoginState, fd: FormData) => Promise<LoginState>;
   reset: (() => Promise<LoginState>) | null;
   setDisabled: ((disabled: boolean) => Promise<void>) | null;
+  /** The welcome message text (link and username, no passcode). Null when there is no login. */
+  welcome: string | null;
 }) {
   const [created, createAction, creating] = useActionState(create, {});
   const [renewed, resetAction, resetting] = useActionState<LoginState>(async () => (reset ? reset() : {}), {});
@@ -65,6 +68,12 @@ export function LoginCard({
             ))}
           </dl>
           <FormMessage state={renewed} />
+          {welcome && !login.disabled && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-raised p-4">
+              <p className="text-sm text-body">Welcome message with the portal link and username. Send the passcode separately.</p>
+              <CopyButton text={welcome} label="Copy welcome message" />
+            </div>
+          )}
           <div className="flex flex-wrap items-start justify-between gap-3 border-t border-border pt-4">
             {/* A new key per passcode closes it again, so a second reset takes two clicks like the first. */}
             <details key={renewed.passcode} className="group text-sm">

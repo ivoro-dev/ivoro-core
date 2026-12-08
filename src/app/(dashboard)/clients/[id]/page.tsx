@@ -4,13 +4,18 @@ import { Suspense } from "react";
 import { Bone } from "@/components/ui/form";
 import { PageHeader } from "@/components/ui/page-header";
 import { createClientLogin, resetClientPasscode, setClientLoginDisabled } from "@/features/clients/actions";
+import { ActivityList } from "@/features/clients/components/activity-list";
 import { LoginCard } from "@/features/clients/components/login-card";
 import { LoginStatus } from "@/features/clients/components/login-status";
 import { createProject, updateProject } from "@/features/clients/project-actions";
 import { ProjectForm } from "@/features/clients/components/project-form";
 import { PROJECT_STATUS_LABEL } from "@/features/clients/projects";
-import { Card } from "@/components/ui/form";
+import { Card, Chip } from "@/components/ui/form";
+import { resetDemo } from "@/features/clients/actions";
+import { ConfirmButton } from "@/features/crm/components/confirm-button";
 import { getClient, getProjectForClient } from "@/features/clients/queries";
+import { welcomeMessage } from "@/features/clients/welcome";
+import { env } from "@/lib/env";
 import { formatDateTime } from "@/lib/dates";
 
 export const metadata = { title: "Client" };
@@ -37,9 +42,28 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
               </>
             )}
             {client.archived_at && " · Archived"}
+            {client.is_demo && (
+              <>
+                {" · "}
+                <Chip tone="accent">Demo: sample data, not a real client</Chip>
+              </>
+            )}
           </>
         }
       />
+      {client.is_demo && (
+        <Card title="Demo data" description="Put the sample project, milestones, updates, needs and approvals back to how they started." className="mb-6">
+          <ConfirmButton
+            action={async () => {
+              "use server";
+              await resetDemo(client.id);
+            }}
+            label="Reset demo data"
+            confirmLabel="Yes, reset"
+            message="Anything changed in the demo project is replaced. The login stays."
+          />
+        </Card>
+      )}
       <Card
         title="Project"
         description="What the client sees on their overview."
@@ -88,8 +112,12 @@ async function Client({ params }: { params: Promise<{ id: string }> }) {
         status={<LoginStatus login={login} />}
         create={createClientLogin.bind(null, client.id)}
         reset={login ? resetClientPasscode.bind(null, client.id, login.id) : null}
+        welcome={login ? welcomeMessage({ displayName: login.display_name, username: login.username, portalUrl: env.portalUrl }) : null}
         setDisabled={login ? setClientLoginDisabled.bind(null, client.id, login.id) : null}
       />
+      <Suspense fallback={<Bone className="mt-6 h-40 w-full rounded-2xl" />}>
+        <ActivityList clientId={client.id} />
+      </Suspense>
     </>
   );
 }

@@ -48,3 +48,11 @@ test("a failure is a plain 500", async (t) => {
   assert.ok(!text.includes("secret detail"));
   assert.equal(logged.mock.callCount(), 1);
 });
+
+test("a declared body over the limit is refused without a read", async () => {
+  const req = post("{}", { "content-length": "999999" });
+  const result = await readFields(req, ["username"]);
+  assert.ok(result instanceof Response);
+  assert.equal(result.status, 400);
+  assert.equal(req.bodyUsed, false);
+});

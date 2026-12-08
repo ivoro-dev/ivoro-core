@@ -94,7 +94,7 @@ export async function deleteLead(id: string) {
   const db = await crmDb();
   const { error } = await db.from("leads").delete().eq("id", id);
   if (error) throw new Error(dbErrorMessage(error));
-  redirect("/crm");
+  redirect("/crm/leads");
 }
 
 // Activities ---------------------------------------------------------------------

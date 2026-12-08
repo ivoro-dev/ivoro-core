@@ -27,7 +27,7 @@ function record(change: { session?: Partial<SessionRecord>; user?: object; clien
       must_change_passcode: false,
       disabled_at: null,
       ...change.user,
-      client: { id: "c1", name: "Acme", company: "Acme Ltd", archived_at: null, ...change.client },
+      client: { id: "c1", name: "Acme", company: "Acme Ltd", is_demo: false, archived_at: null, ...change.client },
     },
   };
 }
@@ -50,7 +50,7 @@ test("a valid secret and token return the user and client", async () => {
   assert.deepEqual(result, {
     sessionId: "s1",
     user: { id: "u1", username: "sam", displayName: "Sam", mustChangePasscode: false },
-    client: { id: "c1", name: "Acme", company: "Acme Ltd" },
+    client: { id: "c1", name: "Acme", company: "Acme Ltd", isDemo: false },
   });
 });
 

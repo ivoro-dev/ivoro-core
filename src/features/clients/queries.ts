@@ -11,7 +11,7 @@ function unwrap<T>(result: { data: T | null; error: { message: string } | null }
 export async function getClients() {
   const db = await crmDb();
   return unwrap(
-    await db.from("clients").select(`id, name, company, archived_at, logins:portal_users(${LOGIN})`).order("name"),
+    await db.from("clients").select(`id, name, company, archived_at, is_demo, logins:portal_users(${LOGIN})`).order("name"),
   );
 }
 
@@ -20,7 +20,7 @@ export async function getClient(id: string) {
   const db = await crmDb();
   const { data, error } = await db
     .from("clients")
-    .select(`id, name, company, archived_at, lead:leads(id, name), logins:portal_users(${LOGIN})`)
+    .select(`id, name, company, archived_at, is_demo, lead:leads(id, name), logins:portal_users(${LOGIN})`)
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -113,3 +113,19 @@ export async function getFiles(projectId: string) {
 }
 
 export type ProjectFile = Awaited<ReturnType<typeof getFiles>>[number];
+
+/** What the client did in the portal, newest first. */
+export async function getClientActivity(clientId: string, limit = 30) {
+  if (!/^[0-9a-f-]{36}$/i.test(clientId)) return [];
+  const db = await crmDb();
+  return unwrap(
+    await db
+      .from("portal_events")
+      .select("id, type, meta, created_at")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false })
+      .limit(limit),
+  );
+}
+
+export type ClientEvent = Awaited<ReturnType<typeof getClientActivity>>[number];

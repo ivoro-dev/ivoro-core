@@ -21,14 +21,14 @@ export type SessionRecord = {
     display_name: string;
     must_change_passcode: boolean;
     disabled_at: string | null;
-    client: { id: string; name: string; company: string | null; archived_at: string | null };
+    client: { id: string; name: string; company: string | null; is_demo: boolean; archived_at: string | null };
   };
 };
 
 export type PortalSession = {
   sessionId: string;
   user: { id: string; username: string; displayName: string; mustChangePasscode: boolean };
-  client: { id: string; name: string; company: string | null };
+  client: { id: string; name: string; company: string | null; isDemo: boolean };
 };
 
 async function findSession(tokenHash: string): Promise<SessionRecord | null> {
@@ -37,7 +37,7 @@ async function findSession(tokenHash: string): Promise<SessionRecord | null> {
     .select(
       `id, expires_at, revoked_at,
        user:portal_users!inner(id, username, display_name, must_change_passcode, disabled_at,
-         client:clients!inner(id, name, company, archived_at))`,
+         client:clients!inner(id, name, company, is_demo, archived_at))`,
     )
     .eq("token_hash", tokenHash)
     .maybeSingle();
@@ -85,6 +85,6 @@ export async function requirePortalSession(
       displayName: user.display_name,
       mustChangePasscode: user.must_change_passcode,
     },
-    client: { id: user.client.id, name: user.client.name, company: user.client.company },
+    client: { id: user.client.id, name: user.client.name, company: user.client.company, isDemo: user.client.is_demo },
   };
 }

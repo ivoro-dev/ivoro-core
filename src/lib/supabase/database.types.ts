@@ -132,6 +132,8 @@ type ClientRow = Timestamps & {
   name: string;
   company: string | null;
   archived_at: string | null;
+  /** The one sample client for sales calls (unique, database rule). */
+  is_demo: boolean;
 };
 
 type PortalUserRow = Timestamps & {

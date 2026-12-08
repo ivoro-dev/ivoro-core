@@ -42,7 +42,7 @@ const reader: ProjectReader = {
 
 const session = (clientId: string): PortalSession => ({
   sessionId: "s", user: { id: "u", username: "u", displayName: "U", mustChangePasscode: false },
-  client: { id: clientId, name: "N", company: null },
+  client: { id: clientId, name: "N", company: null, isDemo: false },
 });
 
 test("list shows only the client's own project", async () => {

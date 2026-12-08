@@ -15,7 +15,7 @@ const done = () => new Response(null, { status: 204 });
 export function me({ user, client }: PortalSession) {
   return Response.json({
     user: { displayName: user.displayName, username: user.username, mustChangePasscode: user.mustChangePasscode },
-    client: { name: client.name, company: client.company },
+    client: { name: client.name, company: client.company, isDemo: client.isDemo },
   });
 }
 

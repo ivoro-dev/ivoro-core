@@ -6,6 +6,7 @@ import { crmDb, dbErrorMessage } from "@/features/crm/db";
 import * as p from "@/features/crm/parse";
 import type { FormState } from "@/features/crm/types";
 import { requireAuth } from "@/lib/auth";
+import { createDemoClient, resetDemoData } from "./demo";
 import { createLogin, resetPasscode, setLoginDisabled } from "./logins";
 
 /** `passcode` is returned once, to be shown to the admin. It is not stored anywhere. */
@@ -65,4 +66,23 @@ export async function setClientLoginDisabled(clientId: string, userId: string, d
   const { error } = await setLoginDisabled(clientId, userId, disabled);
   if (error) throw new Error(error);
   refresh();
+}
+
+/** Makes the demo client for sales calls. Returns the login to show once, like a new client login. */
+export async function createDemo(): Promise<LoginState> {
+  await requireAuth();
+  const result = await createDemoClient();
+  if ("error" in result) return { error: result.error };
+  const { clientId, ...issued } = result;
+  void clientId;
+  refresh();
+  return { ok: true, ...issued };
+}
+
+export async function resetDemo(clientId: string): Promise<FormState> {
+  await requireAuth();
+  const refused = await resetDemoData(clientId);
+  if (refused) return { error: refused.error };
+  refresh();
+  return { ok: true };
 }

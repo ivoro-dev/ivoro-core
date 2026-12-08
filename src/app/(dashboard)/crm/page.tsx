@@ -1,60 +1,49 @@
 import Link from "next/link";
-import { Monogram } from "@/components/brand/monogram";
-import { buttonClass } from "@/components/ui/form";
-import { siteConfig } from "@/config/site";
-import { LeadTable } from "@/features/crm/components/lead-table";
-import { getOptions, getTodayLeads } from "@/features/crm/queries";
-import { currentHour, daysFromToday } from "@/lib/dates";
+import { buttonClass, EmptyState } from "@/components/ui/form";
+import { RANGES, StatsView } from "@/features/crm/components/stats-view";
+import { getStats } from "@/features/crm/queries";
+import { cn } from "@/lib/utils";
 
-export const metadata = { title: "CRM: Today" };
+export const metadata = { title: "CRM: Overview" };
 
-function greeting(hour: number) {
-  if (hour < 5) return "Working late";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-export default async function Page() {
-  const [leads, options] = await Promise.all([getTodayLeads(), getOptions()]);
-  const late = leads.filter((l) => l.next_follow_up && daysFromToday(l.next_follow_up) < 0).length;
-  const first = leads[0]?.name.split(/\s+/)[0];
-
-  const summary = !leads.length
-    ? "Nobody is waiting on you today. A good moment to capture someone new."
-    : leads.length === 1
-      ? `One person is waiting on you today: ${first}.`
-      : `${leads.length} people are waiting on you today. Start with ${first}.`;
+export default async function Page({ searchParams }: PageProps<"/crm">) {
+  const raw = (await searchParams).range;
+  const current = RANGES.find((r) => r.param === raw) ?? RANGES[0];
+  const stats = await getStats(current.value);
 
   return (
     <>
-      {/* The one glow on this screen sits behind the greeting. */}
-      <section className="relative mb-10 overflow-hidden rounded-3xl border border-border bg-surface px-6 py-8 sm:px-10 sm:py-10">
-        <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-16 size-80 rounded-full bg-glow blur-3xl" />
-        <Monogram className="pointer-events-none absolute -right-6 -bottom-10 h-48 w-48 text-foreground/[0.035] sm:h-56 sm:w-56" />
-        <div className="relative max-w-xl">
-          <p className="text-sm font-medium text-muted">
-            {greeting(currentHour())}, {siteConfig.ownerFirstName}.
-          </p>
-          <h1 className="mt-3 text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.025em] sm:text-[2.25rem]">{summary}</h1>
-          {late > 0 && (
-            <p className="mt-3 text-sm text-danger">
-              {late === 1 ? "1 follow-up is late." : `${late} follow-ups are late.`} Clear those first, they cool fastest.
-            </p>
-          )}
-          {!leads.length && (
-            <Link href="/crm/capture" className={buttonClass("primary", "mt-6 rounded-full px-5")}>
-              Capture a lead
-            </Link>
-          )}
-        </div>
-      </section>
-
-      {leads.length > 0 && (
+      <nav aria-label="Period" className="mb-10 flex justify-end gap-5 text-sm sm:mb-14">
+        {RANGES.map((r) => (
+          <Link
+            key={r.param}
+            href={r.param === RANGES[0].param ? "/crm" : `/crm?range=${r.param}`}
+            aria-current={r === current ? "true" : undefined}
+            className={cn(
+              "underline-offset-[6px] transition-colors",
+              r === current ? "font-semibold text-foreground underline decoration-accent decoration-2" : "text-muted hover:text-foreground",
+            )}
+          >
+            {r.label}
+          </Link>
+        ))}
+      </nav>
+      {stats.totalLeads === 0 ? (
         <>
-          <h2 className="mb-4 text-[15px] font-semibold tracking-tight">Due today and earlier</h2>
-          <LeadTable leads={leads} options={options} empty="" />
+          <h1 className="sr-only">Overview</h1>
+          <EmptyState
+            title="Nothing to measure yet"
+            action={
+              <Link href="/crm/capture" className={buttonClass("primary", "rounded-full px-5")}>
+                Capture a lead
+              </Link>
+            }
+          >
+            Numbers appear here once you have leads and have logged messages and replies.
+          </EmptyState>
         </>
+      ) : (
+        <StatsView stats={stats} />
       )}
     </>
   );

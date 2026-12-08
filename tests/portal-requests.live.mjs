@@ -120,8 +120,33 @@ try {
   j = await r.json();
   check("counts drop to zero", j.counts.pendingApprovals === 0 && j.counts.openNeeds === 0);
 
+  // Ivoro to client: a file Ivoro uploaded (as the admin app does) is listed and downloadable by that client only.
+  const path = `client/${A.client.id}/project/${A.project.id}/zz-${run}-from-ivoro.txt`;
+  const stored = await db.storage.from("portal-files").upload(path, new Blob(["from ivoro"]), { contentType: "text/plain" });
+  check("admin-side upload to the bucket", !stored.error);
+  const ivoroFile = await ok(db.from("files").insert({ project_id: A.project.id, uploaded_by: "ivoro", storage_path: path,
+    name: "from-ivoro.txt", size_bytes: 10, mime: "text/plain", upload_status: "ready" }).select().single());
+  r = await call("GET", `${P}/files`, A.token);
+  j = await r.json();
+  check("client lists the file from Ivoro", j.files.some((f) => f.id === ivoroFile.id && f.uploadedBy === "ivoro"));
+  r = await call("GET", `/api/portal/files/${ivoroFile.id}/download`, A.token);
+  j = await r.json();
+  check("client downloads the file from Ivoro", r.status === 200 && (await (await fetch(j.url)).text()) === "from ivoro");
+  r = await call("GET", `/api/portal/files/${ivoroFile.id}/download`, B.token);
+  check("other client cannot download Ivoro's file: 404", r.status === 404);
+  r = await call("POST", `/api/portal/files/${ivoroFile.id}/complete`, A.token);
+  check("client cannot complete Ivoro's file: 404", r.status === 404);
+
   r = await call("GET", `${P}/needs`, A.token, null, "wrong");
   check("bad secret: 401", r.status === 401);
+
+  // Activity view: one event per real action, none for the refused ones, none for the other client.
+  const evA = await ok(db.from("portal_events").select("type, meta, portal_user_id").eq("client_id", A.client.id).in("type", ["need_sent", "approval_decided", "file_uploaded"]));
+  const count = (t) => evA.filter((e) => e.type === t).length;
+  check("events: one need_sent, one approval_decided, one file_uploaded", count("need_sent") === 1 && count("approval_decided") === 1 && count("file_uploaded") === 1);
+  check("events: carry the user and a title or name", evA.every((e) => e.portal_user_id && (e.meta.title || e.meta.name)));
+  const evB = await ok(db.from("portal_events").select("id").eq("client_id", B.client.id).in("type", ["need_sent", "approval_decided", "file_uploaded"]));
+  check("events: none for the other client", evB.length === 0);
 } finally {
   if (made.length) {
     const projects = await ok(db.from("projects").select("id").in("client_id", made));

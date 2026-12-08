@@ -1,6 +1,7 @@
 import "server-only";
-import { today } from "@/lib/dates";
+import { isoToDate, today } from "@/lib/dates";
 import { crmDb } from "./db";
+import { computeStats, type StatsRange, type StatsResult } from "./stats";
 import type { Activity, CrmOption, Deal, LeadOverview, OptionsByList } from "./types";
 
 function unwrap<T>(result: { data: T | null; error: { message: string } | null }): T {
@@ -68,6 +69,37 @@ export async function getLead(id: string) {
   const row = unwrap(lead);
   if (!row) return null;
   return { lead: row, activities: unwrap(activities) as Activity[], deals: unwrap(deals) as Deal[] };
+}
+
+/** Reads every row of a table in pages, because one request returns at most 1000. */
+async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
+  const rows: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const chunk = unwrap(await page(from, from + 999));
+    rows.push(...chunk);
+    if (chunk.length < 1000) return rows;
+  }
+}
+
+/** Numbers for the CRM overview page. */
+export async function getStats(range: StatsRange): Promise<StatsResult> {
+  const db = await crmDb();
+  const [leads, activities, deals, options] = await Promise.all([
+    readAll((a, b) => db.from("leads").select("id, created_at, source, industry_id, stage_id").order("id").range(a, b)),
+    readAll((a, b) => db.from("activities").select("lead_id, type, occurred_at").order("id").range(a, b)),
+    readAll((a, b) => db.from("deals").select("lead_id, status, value, currency").order("id").range(a, b)),
+    getOptions(),
+  ]);
+  return computeStats({
+    leads,
+    activities,
+    deals: deals.map((d) => ({ ...d, value: d.value === null ? null : Number(d.value) })),
+    stages: options.stage,
+    industries: options.industry,
+    today: today(),
+    toDay: isoToDate,
+    range,
+  });
 }
 
 /** How many leads use each stage, industry and quiet reason, and how many deals use each offer and lost reason. */

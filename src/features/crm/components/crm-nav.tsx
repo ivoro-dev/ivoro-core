@@ -6,7 +6,8 @@ import { buttonClass } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 
 const tabs = [
-  { label: "Today", href: "/crm" },
+  { label: "Overview", href: "/crm" },
+  { label: "Today", href: "/crm/today" },
   { label: "Pipeline", href: "/crm/pipeline" },
   { label: "Gone quiet", href: "/crm/quiet" },
   { label: "All leads", href: "/crm/leads" },

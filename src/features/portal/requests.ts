@@ -4,7 +4,7 @@ import { MAX_FILE_BYTES, storagePath } from "@/features/clients/files";
 import { portalError } from "./errors";
 import type { PortalSession } from "./guard";
 import { supabaseProjectReader, type ProjectReader } from "./project-reader";
-import { supabaseRequestStore, type RequestStore } from "./request-store";
+import { supabaseRequestStore, type RequestEvent, type RequestStore } from "./request-store";
 import { toApproval, toFile, toNeed } from "./request-shapes";
 
 // Needs, approvals and files for the portal (PORTAL-API.md, Milestone 3). The route has already checked the session.
@@ -18,6 +18,15 @@ const notFound = (what: string) => portalError(404, "not_found", `We could not f
 const badRequest = () => portalError(400, "bad_request", "Something in that form was missing or not valid.");
 
 type Deps = { store?: RequestStore; reader?: ProjectReader; now?: () => Date };
+
+/** The Activity view is a nicety: if logging fails, the client's action still stands. */
+async function record(store: RequestStore, session: PortalSession, type: RequestEvent["type"], meta: Record<string, string>) {
+  try {
+    await store.logEvent({ type, portal_user_id: session.user.id, client_id: session.client.id, meta });
+  } catch (e) {
+    console.error("[api/portal] event not logged", e);
+  }
+}
 
 async function ownProject(session: PortalSession, id: string, reader: ProjectReader) {
   return UUID.test(id) ? reader.projectForClient(session.client.id, id) : null;
@@ -36,9 +45,11 @@ export async function markNeedSent(session: PortalSession, id: string, { store =
   const done = () => portalError(409, "already_done", "Ivoro has already marked this as done.");
   if (need.status === "done") return done();
   // Already sent is fine: a second tap or a second tab gets the same answer.
-  const updated = need.status === "open" ? await store.markNeedSent(need.id) : need;
+  const wasOpen = need.status === "open";
+  const updated = wasOpen ? await store.markNeedSent(need.id) : need;
   // Lost a race with the admin marking it done.
   if (!updated) return done();
+  if (wasOpen) await record(store, session, "need_sent", { title: need.title.slice(0, 200) });
   return Response.json({ need: toNeed(updated, await store.readyFiles(updated.project_id)) });
 }
 
@@ -71,6 +82,7 @@ export async function decideApproval(
   // One statement that only matches while pending, so two people deciding at once: the second gets 409.
   const saved = await store.decide(approval.id, decision, note || null, session.user.id);
   if (!saved) return decided();
+  await record(store, session, "approval_decided", { title: approval.title.slice(0, 200), decision });
   return Response.json({ approval: toApproval(saved, await store.readyFiles(saved.project_id)) });
 }
 
@@ -125,6 +137,7 @@ export async function completeUpload(session: PortalSession, id: string, { store
   }
   const ready = await store.markFileReady(file.id);
   if (!ready) return notFound("file");
+  await record(store, session, "file_uploaded", { name: ready.name.slice(0, 200) });
   return Response.json({ file: toFile(ready) });
 }
 

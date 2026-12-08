@@ -13,11 +13,11 @@ Internal app behind ivoro.dev, hosted at core.ivoro.dev. One admin logs in and r
   Spec: `docs/OUTREACH-PIPELINE.md`.
 - **Content**: blog posts and reels that ivoro.dev pulls. **Not started** (types and tables only).
 - **Client portal control**: Clients area plus `/api/portal/*` for the separate portal app (`../client_portal`).
-  **Planned 4 Dec 2026; M2.1 to M2.4 done 6 Dec; M3.1 (needs, approvals, files tables and storage bucket) and M3.2 (admin needs and approvals) and M3.3 (admin files) and M3.4 (API for needs, approvals, files) done 7 Dec; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
+  **Planned 4 Dec 2026; M2.1 to M2.4 done 6 Dec; M3.1 (needs, approvals, files tables and storage bucket), M3.2 (admin needs and approvals), M3.3 (admin files), M3.4 (API for needs, approvals, files) and M3.5 to M3.8 (portal pages and the Milestone 3 check) done 7 Dec; M1.1 (repo and env), M1.2 (tables) and M1.3 (auth library, guard) and M1.4 (auth endpoints) done 5 Dec, M1.5 (Clients area) done 6 Dec.** One client has one project. Tasks and contract: `../client_portal/docs/MILESTONES.md`, `PORTAL-API.md`.
 
 Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 
-## Current state (6 Dec 2026)
+## Current state (8 Dec 2026)
 
 | Area | Status |
 | --- | --- |
@@ -31,7 +31,8 @@ Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 | Capture `/crm/capture` (AI parser + regex) | Done, live-tested with a real Gemini key. The only way in (**New lead** button). AI fallback chain (3 Dec) mock-tested only: Groq not yet run with a real key |
 | Copy card + Apply update `/crm/update` | Done, live-tested against Supabase |
 | Stages | Fixed (not editable in Settings). Every new lead starts at New, follow-up today |
-| Overview page `/` | Placeholder |
+| CRM Overview `/crm` | Done (8 Dec): stats page, first CRM tab. Today moved to `/crm/today` |
+| Dashboard home `/` | Placeholder |
 | Content (blog, reels, `GET /api/public/content`) | Placeholder |
 | Git | Repo on `main` |
 
@@ -167,10 +168,95 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Add rate limiting to the public lead endpoint (only a honeypot today).
 - Overview page: counts for Today, pipeline by stage, open deal value.
 - Content: blog and reels CRUD, and `GET /api/public/content` for ivoro.dev.
-- Client portal M3.5 to M3.8 (portal pages, then the Milestone 3 check). M4 clean-up must also delete stored bytes when a project is deleted, and pending files older than a day.
+- Client portal browser click-through of Milestone 3, then Milestone 4 (M4.1, M4.2, M4.3, M4.5 and M4.6 done; M4.4 (deploy) left). M4 clean-up must also delete stored bytes when a project is deleted, and pending files older than a day.
 - Clients area: no way to edit or archive a client yet (not in any milestone task).
 
 ## Log
+
+### 8 Dec 2026 (CRM Overview stats page)
+
+- `/crm` is now **Overview** (first tab); the old Today page moved to `/crm/today`. Delete-lead now redirects to `/crm/leads`. No migration.
+- Redesigned twice the same day (first a card grid, then too much text). Now visuals first, almost no sentences, no cards: headline ("29% replied" extra-light, huge) with "5 of 17" and a change arrow,
+  the funnel as one gold ribbon that narrows (SVG, draws in once, `animate-reveal` in `globals.css`), then new leads (number + 30-day sparkline), reply to call (ring), open deals per currency,
+  a stage donut with a colour per stage, "Leads by channel" and "Leads by industry" (one coloured segmented bar each, count and % per segment, all leads right now),
+  reply-rate rings by channel and by industry (counts under each ring, faded under 3 contacted leads, best one gold), and a plain column chart for the last 14 days
+  (ivory column = messages sent, gold = replies, the number on top of each, weekday and date below, "Today" marked). `stats.ts` gained `leadsPerDay` and `segments`.
+  Category colours are `--chart-1..6` in `globals.css` (dark and light sets); stage colour is by position in the stage list so it stays the same across periods.
+  Period links 30 days (default) / 90 days / All time (`?range=`): headline, ribbon, new leads, call ring, source and industry rings use leads *created* in the period, with change vs the period before;
+  stage donut, segment bars and open deals are always "now"; the sparkline and the 14-day chart are fixed.
+- Funnel rule: a lead gets the highest step its history proves (message or follow-up sent, reply, call, proposal or any deal, won deal) and counts for all steps before it. Reply rate = replied / contacted. Based on activities and deals, never stage labels.
+- Design rules are in the comment at the top of `components/stats-view.tsx`: no cards or paragraphs, shapes only (ribbon, donut, rings, sparkline, dot chart), gold only for the funnel, replies and the best ring, big type extra-light, counts behind every %, rows under 3 contacted leads fade. Manrope only. No chart library.
+- Code: `stats.ts` (pure, `computeStats`), `stats.test.ts` (9 tests), `getStats` in `queries.ts` (reads in pages of 1000), `components/stats-view.tsx`, `crm/page.tsx`, nav tab.
+- Checks: `tsc` and `eslint` clean; stats tests pass. The latest versions (coloured donut, segment bars, column chart; before that rings and sparkline) were **not looked at in a browser** (Chrome stopped responding); the ribbon and dot chart were seen in the version before it. Not checked: light mode, phone width, All time.
+
+### 8 Dec 2026 (client portal M4.6, demo client)
+
+- Migration `20261208000000_demo_client.sql` (applied with the CLI): `clients.is_demo` (default false) and a unique index so there is at most one demo client.
+- `/clients` has a **Create demo client** card until one exists: makes "Demo Client / Sample Studio (demo)" with login `demo` (passcode shown once, like any
+  login) and a sample project: 3 milestones (one paid, one waiting for approval, one planned), 2 updates, 2 needs, 2 approvals (one pending). Dates are relative to
+  today, all money is made up. The client list and page show a **Demo** chip; the client page has **Reset demo data** (puts the sample project back, keeps the login).
+  Code: `demo-data.ts` (pure, 3 tests), `demo-seed.ts` (writes the rows), `demo.ts` + `createDemo` / `resetDemo` in `actions.ts` (session-checked), `components/demo-card.tsx`.
+- Contract: `GET /api/portal/me` now returns `client.isDemo`. The portal shows a "Demo account. Everything here is sample data." note on every page (`DemoBanner`).
+- Checks: `npm test` 89 passed; `tsc` and `eslint` clean; new `tests/demo.live.mjs` passed live (flag, second demo refused, seed twice = one project with the right rows,
+  `/me` isDemo, counts), rows removed. It caught a real bug (a batch insert with mixed keys sent a null status), fixed. **The buttons are not clicked in a browser**;
+  the demo client itself is not created yet in the live database: press the button once.
+- Demo mode is a label only: nothing stops a real action on the demo login (approve, upload). Use Reset demo data after a call. Uploaded demo files are not
+  removed by Reset (bytes stay in the bucket, see the clean-up item in Next up).
+
+### 7 Dec 2026 (client portal M4.5, onboarding kit)
+
+- The **Portal login** card on the client page has a **Copy welcome message** button (shown when a login exists and is not disabled).
+  The message greets by first name, gives the portal link and username, says the passcode comes in a separate message and that they
+  choose their own at first login. The passcode is never in it (the existing Copy passcode button stays separate). No migration.
+- Code: `features/clients/welcome.ts` (pure, 2 tests), `login-card.tsx` (`welcome` prop), page passes it. New optional env
+  `PORTAL_URL` (default `https://portal.ivoro.dev`, in `.env.example` and `src/lib/env.ts`).
+- Checks: `npm test` 86 passed; `tsc` and `eslint` clean. **Not clicked in a browser** (clipboard not checked), `next build` not run.
+  The wording is my draft: edit `welcome.ts` if it doesn't sound like you.
+
+### 7 Dec 2026 (client portal M4.2, activity view)
+
+- Client page (`/clients/[id]`) has an **Activity** card under the login: the last 30 `portal_events` for that client in plain
+  words (logged in, wrong passcode, changed passcode, approved / asked for changes on "X", uploaded X, marked "X" as sent).
+  No migration. Code: `getClientActivity` in `queries.ts`, `activity.ts` (pure wording), `components/activity-list.tsx`.
+- **Found:** the enum values `approval_decided`, `file_uploaded` and `need_sent` existed but nothing wrote them, so the view
+  would have shown logins only. `requests.ts` now logs them (`RequestStore.logEvent`): need sent only on the real open to sent
+  change, the decision only when it was saved, the upload only the first time it becomes ready. If the log write fails the client's
+  action still succeeds (error to the server log). Meta holds the title or name (200 chars) and the decision.
+- Checks: `npm test` 84 passed (3 new); `tsc` and `eslint` clean; `portal-requests.live.mjs` now 38 live checks (3 new for events,
+  incl. none for the other client), rows removed. **Not looked at in a browser**, `next build` not run. Old actions (before today) have no events.
+- Not logged: admin actions (as noted in the Clients area section), and downloads.
+
+### 7 Dec 2026 (client portal M4.1, security pass)
+
+- Audited all 16 `/api/portal/*` routes. Every one starts with `requirePortalSession` (or `checkPortalSecret` for login), scopes by
+  `session.client.id`, checks ids as UUIDs (anything else is the same 404 as another client's id), caps text fields and bodies.
+  Upload: 25 MB cap in the route, the database and the bucket. Sessions are revoked on passcode change (others), reset and disable
+  (live-checked in M1.5 and `portal-auth.live.mjs`).
+- Changed: `request.ts` refuses a body whose declared `content-length` is over 40 KB before reading it (new test). Portal
+  `next.config.ts` now sends CSP (`frame-ancestors 'none'`, `connect-src` allows `*.supabase.co` for the signed upload PUT), `Referrer-Policy: no-referrer`,
+  `nosniff`, `X-Frame-Options: DENY`, Permissions-Policy, HSTS (production only), and drops `X-Powered-By`.
+- Results: `npm test` 81 passed; `tsc` and `eslint` clean; live scripts all passed (auth 34, projects 12, requests 35); headers seen with `curl -I` on the
+  portal dev server.
+- Left as they are (my calls): data routes don't refuse a user who still has `mustChangePasscode` (the portal redirects; they already hold the
+  passcode, so it is a UX rule, not a boundary); chunked bodies with no `content-length` are still read before the 10 KB check; the CSP keeps
+  `'unsafe-inline'` for scripts (Next's inline bootstrap, a nonce would make pages dynamic).
+- **Not checked:** the production-mode CSP and HSTS (dev only), and a browser click-through to see CSP blocks nothing (uploads, downloads).
+  Do both in M4.4.
+
+### 7 Dec 2026 (client portal M3.8, Milestone 3 check)
+
+- No Core source changed. `tests/portal-requests.live.mjs` gained 5 checks for files Ivoro uploads (client lists, downloads;
+  other client and `complete` get 404). All live checks pass; `npm test` 80 passed; `tsc` and `eslint` clean; test data removed.
+  Milestone 3 is complete apart from the browser click-through. Details in the portal's PROGRESS.
+
+### 7 Dec 2026 (client portal M3.7, portal only)
+
+- The portal has the Files page and real counts on the Overview. No Core code changed. Details in the portal's PROGRESS.
+
+### 7 Dec 2026 (client portal M3.6, portal only)
+
+- The portal has the What we need page (checklist, upload into a need, Mark as sent). No Core code changed. Not run in a
+  browser yet. Details in the portal's PROGRESS.
 
 ### 7 Dec 2026 (client portal M3.5, portal only)
 

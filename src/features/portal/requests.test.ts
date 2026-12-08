@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { PortalSession } from "./guard";
 import type { ProjectReader } from "./project-reader";
 import type { ProjectRow } from "./project-shapes";
-import type { RequestStore } from "./request-store";
+import type { RequestEvent, RequestStore } from "./request-store";
 import type { ApprovalRow, FileRow, NeedRow } from "./request-shapes";
 import { completeUpload, decideApproval, downloadFile, getApprovals, getFiles, getNeeds, markNeedSent, startUpload } from "./requests";
 
@@ -37,9 +37,15 @@ function makeStore() {
     files: [file(F1, P1, { need_id: N1 }), file(F2, P1, { upload_status: "pending" }), file(F3, P2)],
     uploaded: new Set<string>(),
     signedFail: false,
+    events: [] as RequestEvent[],
+    logFails: false,
   };
   const clientOf = (pid: string) => projects.find((p) => p.id === pid)!.client_id;
   const store: RequestStore = {
+    async logEvent(e) {
+      if (db.logFails) throw new Error("db down");
+      db.events.push(e);
+    },
     async openCounts(pid) {
       return {
         pendingApprovals: db.approvals.filter((a) => a.project_id === pid && a.status === "pending").length,
@@ -79,7 +85,7 @@ function makeStore() {
 
 const session = (clientId: string): PortalSession => ({
   sessionId: "s", user: { id: "u1", username: "u", displayName: "Sam", mustChangePasscode: false },
-  client: { id: clientId, name: "N", company: null },
+  client: { id: clientId, name: "N", company: null, isDemo: false },
 });
 const code = async (r: Response) => ({ status: r.status, code: (await r.json()).error?.code });
 
@@ -191,4 +197,30 @@ test("complete refuses Ivoro's files; download: own ready only, 5-minute link", 
   assert.equal((await downloadFile(session("c1"), F2, { store })).status, 404);
   assert.equal((await downloadFile(session("c1"), F3, { store })).status, 404);
   assert.equal((await downloadFile(session("c1"), "bad", { store })).status, 404);
+});
+
+test("sent, decision and finished upload are logged once, with who and what", async () => {
+  const { db, store } = makeStore();
+  await markNeedSent(session("c1"), N1, { store });
+  await markNeedSent(session("c1"), N1, { store });
+  await decideApproval(session("c1"), A1, { decision: "changes_requested", note: "x" }, { store });
+  await decideApproval(session("c1"), A1, { decision: "approved" }, { store });
+  const up = await (await startUpload(session("c1"), { projectId: P1, name: "b.pdf", sizeBytes: 5, mime: "application/pdf" }, { store, reader })).json();
+  await completeUpload(session("c1"), up.fileId, { store });
+  db.uploaded.add(db.files.find((f) => f.id === up.fileId)!.storage_path);
+  await completeUpload(session("c1"), up.fileId, { store });
+  await completeUpload(session("c1"), up.fileId, { store });
+  assert.deepEqual(db.events.map((e) => [e.type, e.client_id, e.portal_user_id]), [
+    ["need_sent", "c1", "u1"],
+    ["approval_decided", "c1", "u1"],
+    ["file_uploaded", "c1", "u1"],
+  ]);
+  assert.equal(db.events[1].meta.decision, "changes_requested");
+});
+
+test("a failed log write does not fail the client's action", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { db, store } = makeStore();
+  db.logFails = true;
+  assert.equal((await markNeedSent(session("c1"), N1, { store })).status, 200);
 });

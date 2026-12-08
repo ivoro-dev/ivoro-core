@@ -16,7 +16,16 @@ export type NewFile = {
   mime: string;
 };
 
+export type RequestEvent = {
+  type: "approval_decided" | "file_uploaded" | "need_sent";
+  portal_user_id: string;
+  client_id: string;
+  meta: Record<string, string>;
+};
+
 export type RequestStore = {
+  /** For the Activity view. Callers treat a failure as non-fatal. */
+  logEvent(event: RequestEvent): Promise<void>;
   openCounts(projectId: string): Promise<{ pendingApprovals: number; openNeeds: number }>;
   needs(projectId: string): Promise<NeedRow[]>;
   ownNeed(clientId: string, id: string): Promise<NeedRow | null>;
@@ -46,6 +55,10 @@ function ok<T>(data: T, error: { message: string } | null, what: string): T {
 const APPROVAL = "*, decider:portal_users(display_name)";
 
 export const supabaseRequestStore: RequestStore = {
+  async logEvent(event) {
+    const { error } = await getSupabase().from("portal_events").insert(event);
+    if (error) throw new Error(`Could not log the portal event: ${error.message}`);
+  },
   async openCounts(projectId) {
     const db = getSupabase();
     const [a, n] = await Promise.all([

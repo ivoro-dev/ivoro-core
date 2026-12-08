@@ -2,6 +2,8 @@
 export const env = {
   appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
   mainSiteUrl: process.env.MAIN_SITE_URL ?? "https://ivoro.dev",
+  // Where clients log in. Used in the welcome message.
+  portalUrl: (process.env.PORTAL_URL ?? "https://portal.ivoro.dev").replace(/\/+$/, ""),
   // Business timezone: decides what "today" means for follow-ups.
   timezone: process.env.APP_TIMEZONE ?? "Asia/Karachi",
 };
