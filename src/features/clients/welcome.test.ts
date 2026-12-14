@@ -14,3 +14,8 @@ test("welcome message has the link and username, greets by first name, and no pa
 test("a blank display name still greets", () => {
   assert.ok(welcomeMessage({ displayName: "  ", username: "a", portalUrl: "x" }).startsWith("Hi there,"));
 });
+
+test("greets past a title", () => {
+  const text = welcomeMessage({ displayName: "Dr. Naomi Hall", username: "naomi", portalUrl: "https://portal.ivoro.dev" });
+  assert.ok(text.startsWith("Hi Naomi,"));
+});

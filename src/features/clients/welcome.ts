@@ -1,7 +1,9 @@
 // The welcome message Danish sends a new client. Pure. The passcode is never in it: it goes in a separate message.
 
+import { firstName } from "@/lib/first-name";
+
 export function welcomeMessage({ displayName, username, portalUrl }: { displayName: string; username: string; portalUrl: string }) {
-  const first = displayName.trim().split(/\s+/)[0] || "there";
+  const first = firstName(displayName) || "there";
   return [
     `Hi ${first},`,
     "",

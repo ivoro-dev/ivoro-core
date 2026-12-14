@@ -175,8 +175,8 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 
 ### 14 Dec 2026 (greeting name)
 
-- Today's summary no longer reads "Dr..": `features/crm/first-name.ts` (3 tests) skips titles and never ends in a dot.
-  `npm test` 103 passed; `tsc` and `eslint` clean; not looked at in a browser. `clients/welcome.ts` still takes the first word.
+- Today's summary no longer reads "Dr..": `lib/first-name.ts` (3 tests) skips titles and never ends in a dot.
+  `npm test` 104 passed; `tsc` and `eslint` clean; not looked at in a browser. The client welcome message uses it too.
 
 ### 14 Dec 2026 (CRM "Added by")
 

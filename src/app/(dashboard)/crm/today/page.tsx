@@ -4,7 +4,7 @@ import { buttonClass } from "@/components/ui/form";
 import { ADDED_BY } from "@/features/crm/added-by";
 import { LeadTable } from "@/features/crm/components/lead-table";
 import { PersonView } from "@/features/crm/components/person-view";
-import { firstName } from "@/features/crm/first-name";
+import { firstName } from "@/lib/first-name";
 import { getOptions, getTodayLeads } from "@/features/crm/queries";
 import type { AddedBy } from "@/lib/supabase/database.types";
 import type { LeadOverview, OptionsByList } from "@/features/crm/types";
