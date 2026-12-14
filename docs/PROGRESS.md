@@ -17,7 +17,7 @@ Internal app behind ivoro.dev, hosted at core.ivoro.dev. One admin logs in and r
 
 Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 
-## Current state (8 Dec 2026)
+## Current state (14 Dec 2026)
 
 | Area | Status |
 | --- | --- |
@@ -26,7 +26,7 @@ Business context (who Ivoro is, who it sells to, the rules): `docs/IVORO.md`.
 | Client portal tables | `clients`, `portal_users`, `portal_sessions`, `portal_events`, `projects`, `milestones`, `updates`, `needs`, `approvals`, `files` live, plus private bucket `portal-files` |
 | Clients area `/clients` | Done and checked live: add client, create login, reset passcode, disable, turn back on |
 | Client portal API | Auth routes done and checked live (login, logout, me, passcode); project routes (M2.4) done and checked live; needs, approvals, files routes (M3.4) done and checked live |
-| CRM (spec v1) | Done and tested end to end |
+| CRM (spec v1) | Done and tested end to end; "Added by" (Danish or Uswa) filters Today (14 Dec) |
 | Website lead endpoint `POST /api/public/leads` | Done and tested; ivoro.dev form not yet wired to it |
 | Capture `/crm/capture` (AI parser + regex) | Done, live-tested with a real Gemini key. The only way in (**New lead** button). AI fallback chain (3 Dec) mock-tested only: Groq not yet run with a real key |
 | Copy card + Apply update `/crm/update` | Done, live-tested against Supabase |
@@ -172,6 +172,25 @@ Full spec and both text formats: `docs/OUTREACH-PIPELINE.md`. Short version:
 - Clients area: no way to edit or archive a client yet (not in any milestone task).
 
 ## Log
+
+### 14 Dec 2026 (greeting name)
+
+- Today's summary no longer reads "Dr..": `features/crm/first-name.ts` (3 tests) skips titles and never ends in a dot.
+  `npm test` 103 passed; `tsc` and `eslint` clean; not looked at in a browser. `clients/welcome.ts` still takes the first word.
+
+### 14 Dec 2026 (CRM "Added by")
+
+- Leads have `added_by` (`danish` default, or `uswa`). Migration `20261214000000_lead_added_by.sql` adds it and recreates
+  `lead_overview` (its `l.*` doesn't pick up new columns by itself). Applied to the live project; existing and website leads are Danish.
+- **Added by** select on the new-lead forms and the lead page. The new-lead forms start on the saved choice and save every change
+  (localStorage `ivoro-core:added-by`); editing a lead doesn't. **Today** has a Danish | Uswa switch on the same choice; list,
+  counts, late warning and greeting name follow it. Other CRM views still show everyone's leads.
+- Code: `features/crm/added-by.ts` (2 tests), `components/use-added-by.ts`, `added-by-field.tsx`, `person-view.tsx`.
+  Both people's Today views are rendered on the server (`LeadTable` is server-only). Design: `docs/superpowers/specs/2026-12-14-added-by-design.md`.
+- Checks: `npm test` 100 passed; `tsc` and `eslint` clean; live DB: default, chosen value, bad value refused, publishable key
+  denied, temp rows removed. Browser: Today switch, new-lead form follows and saves the choice, choice survives a failed save,
+  lead page change doesn't save it. **Not checked:** a successful save through the form, the Capture review form (same
+  component), light mode, phone width. `next build` not run.
 
 ### 8 Dec 2026 (CRM Overview stats page)
 

@@ -15,6 +15,7 @@ export type ActivityType =
   | "proposal_sent"
   | "note";
 export type DealStatus = "open" | "won" | "lost";
+export type AddedBy = "danish" | "uswa";
 export type ContentStatus = "draft" | "published";
 export type PortalEventType =
   | "login"
@@ -64,6 +65,7 @@ type LeadRow = Timestamps & {
   audit_link: string | null;
   profile_summary: string | null;
   conversation_summary: string | null;
+  added_by: AddedBy;
 };
 
 type LeadOverviewRow = LeadRow & {

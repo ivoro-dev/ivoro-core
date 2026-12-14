@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { localInputToIso, today } from "@/lib/dates";
 import type { TablesInsert } from "@/lib/supabase/database.types";
+import { ADDED_BY } from "./added-by";
 import { ACTIVITY_TYPES, AUDIT_STATUSES, COUNTRIES, CURRENCIES, DEAL_STATUSES, LEAD_SOURCES } from "./constants";
 import { crmDb, dbErrorMessage } from "./db";
 import * as p from "./parse";
@@ -41,7 +42,10 @@ async function parseLead(db: Db, fd: FormData, isNew: boolean) {
   if (!stage.is_closed && !nextFollowUp) {
     throw new p.InputError(`Every open lead needs a next follow-up date. "${stage.label}" is an open stage.`);
   }
+  const addedBy = p.oneOf(p.text(fd, "added_by"), keys(ADDED_BY), "person");
   const lead = {
+    // Left out when the form has none: the database keeps the old value, or Danish for a new lead.
+    ...(addedBy ? { added_by: addedBy } : {}),
     name: p.required(fd, "name", "Name", 200),
     business_name: p.text(fd, "business_name", 200),
     email: p.email(p.text(fd, "email", 320)),

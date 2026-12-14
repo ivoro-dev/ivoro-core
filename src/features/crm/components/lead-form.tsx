@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Button, Field, FormMessage, inputClass } from "@/components/ui/form";
 import { AUDIT_STATUSES, COUNTRIES, LEAD_SOURCES } from "../constants";
 import type { CrmOption, FormState, Lead, OptionsByList } from "../types";
+import { AddedByField } from "./added-by-field";
 
 type Action = (prev: FormState, fd: FormData) => Promise<FormState>;
 
@@ -85,6 +86,7 @@ export function LeadForm({
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-3 text-sm font-semibold text-foreground">Status</legend>
+        <AddedByField current={lead?.added_by} submitted={state.values?.added_by} result={state} />
         <Field label="Source *">
           <select
             name="source"
